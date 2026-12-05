@@ -178,22 +178,7 @@ Instrumented tests require a connected Android device or emulator:
 
 ---
 
-## ☁️ Optional Cloud Library Backup
 
-Google sign-in in **Settings** enables automatic backup of playlists and liked songs using Firebase Authentication and Cloud Firestore. Reinstalling and signing into the same account restores backed-up library data (ensure pending changes finish syncing before uninstalling; local device audio files and local cover images stay on their original device).
-
-For your own Firebase deployment:
-1. Register an Android app as `com.example.spotifly`.
-2. Enable Google authentication and add your APK signing certificate's SHA-1 fingerprint.
-3. Place your client config at `app/google-services.json` and deploy [`firestore.rules`](firestore.rules) (which restricts each user's data to their authenticated UID).
-
-Test Firestore security rules locally against the Firebase emulator:
-```bash
-npm install --prefix .firebase-test-tools firebase-tools @firebase/rules-unit-testing firebase
-NODE_PATH="$PWD/.firebase-test-tools/node_modules" .firebase-test-tools/node_modules/.bin/firebase emulators:exec --only firestore --project demo-spotifly-rules 'node --test scripts/test-firestore-rules.cjs'
-```
-
----
 
 ## 📄 License
 
