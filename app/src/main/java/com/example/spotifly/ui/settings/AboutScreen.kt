@@ -1,5 +1,6 @@
 package com.example.spotifly.ui.settings
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -26,10 +27,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.spotifly.BuildConfig
+import com.example.spotifly.R
 import com.example.spotifly.theme.SpotifyBackground
 import com.example.spotifly.theme.SpotifyCard
 import com.example.spotifly.theme.SpotifyGreen
@@ -80,17 +84,30 @@ fun AboutScreen(
         ) {
             item {
                 Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "Spotifly",
-                    color = SpotifyWhite,
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "Version $currentVersionName • Android music player",
-                    color = SpotifyTextSecondary,
-                    fontSize = 13.sp
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Image(
+                        painter = painterResource(id = R.drawable.dhwani_logo),
+                        contentDescription = "Dhwani logo",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                    )
+                    Spacer(modifier = Modifier.width(14.dp))
+                    Column {
+                        Text(
+                            text = "Dhwani",
+                            color = SpotifyWhite,
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Version $currentVersionName • Android music player",
+                            color = SpotifyTextSecondary,
+                            fontSize = 13.sp
+                        )
+                    }
+                }
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Row(
@@ -148,7 +165,7 @@ fun AboutScreen(
             item {
                 AboutBlock(
                     title = "Clean-room build",
-                    body = "Spotifly recreates music-player functionality and interaction patterns. " +
+                    body = "Dhwani recreates music-player functionality and interaction patterns. " +
                         "It ships no Spotify catalogue, artwork, logos, trademarks or copy, and it " +
                         "calls no Spotify private APIs. Spotify is referenced only as the product " +
                         "whose behaviour this app was measured against."

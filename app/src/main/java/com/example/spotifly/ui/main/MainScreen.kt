@@ -659,6 +659,8 @@ fun MainScreen(
             downloadProgressPercent = currentDownloadProgress,
             sleepTimerEndMs = sleepTimerEndMs,
             sleepAtEndOfTrack = sleepAtEndOfTrack,
+            streamQuality = streamQuality,
+            dataSaver = dataSaver,
             onDismiss = { isFullPlayerVisible = false },
             onPlayPauseClick = { viewModel.togglePlayPause() },
             onSeekTo = { viewModel.seekTo(it) },

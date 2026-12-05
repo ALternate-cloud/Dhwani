@@ -196,7 +196,7 @@ fun StorageDashboardScreen(
                                     fontWeight = FontWeight.ExtraBold
                                 )
                                 Text(
-                                    text = "Total Spotifly media & cache",
+                                    text = "Total Dhwani media & cache",
                                     color = SpotifyTextSecondary,
                                     fontSize = 12.sp
                                 )

@@ -1,6 +1,8 @@
 package com.example.spotifly.data.offline
 
 import android.content.Context
+import com.example.spotifly.data.online.StreamQualityResolver
+import com.example.spotifly.data.prefs.UserPreferencesManager
 import com.example.spotifly.model.DownloadStatus
 import com.example.spotifly.model.Song
 import kotlinx.coroutines.CancellationException
@@ -25,6 +27,7 @@ import java.util.concurrent.TimeUnit
 
 class OfflineMusicManager private constructor(private val context: Context) {
 
+    private val prefs = UserPreferencesManager.getInstance(context)
     private val scope = CoroutineScope(Dispatchers.IO)
     private val json = Json { ignoreUnknownKeys = true; prettyPrint = false }
     private val offlineDir = File(context.filesDir, "offline_music").apply { if (!exists()) mkdirs() }
@@ -112,44 +115,73 @@ class OfflineMusicManager private constructor(private val context: Context) {
                 // Partial file from a cancelled attempt must not be resumed accidentally
                 if (targetAudioFile.exists()) targetAudioFile.delete()
 
-                val request = Request.Builder()
-                    .url(streamUrl)
-                    .header("User-Agent", "Mozilla/5.0")
-                    .build()
+                val initialUrl = StreamQualityResolver.resolveUrl(
+                    rawUrl = streamUrl,
+                    quality = prefs.streamQuality.value,
+                    dataSaver = prefs.dataSaver.value,
+                    isUnmeteredNetwork = StreamQualityResolver.isUnmeteredNetwork(context),
+                    maxAvailableKbps = song.maxBitrateKbps
+                ) ?: streamUrl
 
-                val call = httpClient.newCall(request)
-                activeCalls[song.id] = call
-                val response = try {
-                    call.execute()
-                } finally {
-                    activeCalls.remove(song.id)
+                var resolvedUrl = initialUrl
+                var response: okhttp3.Response? = null
+                while (true) {
+                    val request = Request.Builder()
+                        .url(resolvedUrl)
+                        .header("User-Agent", "Mozilla/5.0")
+                        .build()
+
+                    val call = httpClient.newCall(request)
+                    activeCalls[song.id] = call
+                    val attempt = try {
+                        call.execute()
+                    } finally {
+                        activeCalls.remove(song.id)
+                    }
+
+                    if (attempt.isSuccessful && attempt.body != null) {
+                        response = attempt
+                        break
+                    }
+
+                    val code = attempt.code
+                    attempt.close()
+                    val fallbackUrl = if (code == 404 || code == 410) {
+                        StreamQualityResolver.stepDownUrl(resolvedUrl)
+                    } else {
+                        null
+                    }
+                    if (fallbackUrl == null) {
+                        _downloadStatus.update { it + (song.id to DownloadStatus.FAILED) }
+                        _downloadProgress.update { it - song.id }
+                        return@launch
+                    }
+                    resolvedUrl = fallbackUrl
                 }
-                if (!response.isSuccessful || response.body == null) {
-                    _downloadStatus.update { it + (song.id to DownloadStatus.FAILED) }
-                    _downloadProgress.update { it - song.id }
-                    return@launch
-                }
 
-                val source = response.body!!.byteStream()
-                val totalBytes = response.body!!.contentLength()
-                var copiedBytes = 0L
-                var lastReportedPercent = -1
+                response.use { resp ->
+                    val body = resp.body!!
+                    val source = body.byteStream()
+                    val totalBytes = body.contentLength()
+                    var copiedBytes = 0L
+                    var lastReportedPercent = -1
 
-                FileOutputStream(targetAudioFile).use { output ->
-                    source.use { input ->
-                        val buffer = ByteArray(64 * 1024)
-                        while (true) {
-                            // A cancelled job must stop copying instead of finishing the file
-                            if (!isActive) throw CancellationException("download cancelled")
-                            val read = input.read(buffer)
-                            if (read == -1) break
-                            output.write(buffer, 0, read)
-                            copiedBytes += read
-                            if (totalBytes > 0) {
-                                val percent = ((copiedBytes * 100) / totalBytes).toInt().coerceIn(0, 100)
-                                if (percent > lastReportedPercent) {
-                                    lastReportedPercent = percent
-                                    _downloadProgress.update { it + (song.id to percent) }
+                    FileOutputStream(targetAudioFile).use { output ->
+                        source.use { input ->
+                            val buffer = ByteArray(64 * 1024)
+                            while (true) {
+                                // A cancelled job must stop copying instead of finishing the file
+                                if (!isActive) throw CancellationException("download cancelled")
+                                val read = input.read(buffer)
+                                if (read == -1) break
+                                output.write(buffer, 0, read)
+                                copiedBytes += read
+                                if (totalBytes > 0) {
+                                    val percent = ((copiedBytes * 100) / totalBytes).toInt().coerceIn(0, 100)
+                                    if (percent > lastReportedPercent) {
+                                        lastReportedPercent = percent
+                                        _downloadProgress.update { it + (song.id to percent) }
+                                    }
                                 }
                             }
                         }
@@ -157,6 +189,7 @@ class OfflineMusicManager private constructor(private val context: Context) {
                 }
 
                 val downloadedSong = song.copy(
+                    streamUrl = resolvedUrl,
                     isDownloaded = true,
                     localFilePath = targetAudioFile.absolutePath,
                     contentUriString = targetAudioFile.toURI().toString()

@@ -42,7 +42,7 @@ class ShareUtilsTest {
         assertTrue(text.contains("Top artist: M83 (9 plays)"))
         assertTrue(text.contains("Top track: Midnight City — M83"))
         assertTrue(text.contains("Last 7 days: 20 minutes"))
-        assertTrue(text.contains("Shared from Spotifly"))
+        assertTrue(text.contains("Shared from Dhwani"))
     }
 
     @Test

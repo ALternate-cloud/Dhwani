@@ -50,7 +50,7 @@ object ShareUtils {
         val body = buildString {
             append("${song.title} — ${song.artist}")
             if (song.album.isNotBlank()) append("\nAlbum: ${song.album}")
-            append("\n\nShared from Spotifly")
+            append("\n\nShared from Dhwani")
         }
         share(context, song.title, body)
     }
@@ -64,7 +64,7 @@ object ShareUtils {
                 append("${index + 1}. ${song.title} — ${song.artist}\n")
             }
             if (playlist.songs.size > 10) append("…and ${playlist.songs.size - 10} more\n")
-            append("\nShared from Spotifly")
+            append("\nShared from Dhwani")
         }
         share(context, playlist.name, body)
     }
@@ -76,18 +76,18 @@ object ShareUtils {
         val body = buildString {
             append("\u201C$trimmed\u201D\n")
             append("${song.artist} — ${song.title}\n\n")
-            append("Shared from Spotifly")
+            append("Shared from Dhwani")
         }
         share(context, "${song.title} — ${song.artist}", body)
     }
 
     /** The Wrapped card as text: numbers this device actually recorded. */
     fun shareWrapped(context: Context, stats: ListeningStats) {
-        share(context, "My Spotifly listening", wrappedText(stats))
+        share(context, "My Dhwani listening", wrappedText(stats))
     }
 
     internal fun wrappedText(stats: ListeningStats): String = buildString {
-        append("My Spotifly listening\n")
+        append("My Dhwani listening\n")
         append("${stats.totalMinutes} minutes · ${stats.totalPlays} plays · ${stats.uniqueArtists} artists\n")
         stats.topArtists.firstOrNull()?.let {
             append("Top artist: ${it.name} (${it.plays} plays)\n")
@@ -96,7 +96,7 @@ object ShareUtils {
             append("Top track: ${it.title} — ${it.artist}\n")
         }
         append("Last 7 days: ${stats.minutesLast7Days} minutes\n")
-        append("\nShared from Spotifly")
+        append("\nShared from Dhwani")
     }
 
     private fun share(context: Context, subject: String, body: String) {
@@ -178,7 +178,7 @@ object ShareUtils {
                 putExtra(Intent.EXTRA_SUBJECT, "${song.title} — ${song.artist}")
                 putExtra(
                     Intent.EXTRA_TEXT,
-                    "Now playing: ${song.title} by ${song.artist} on Spotifly \uD83C\uDFB5"
+                    "Now playing: ${song.title} by ${song.artist} on Dhwani \uD83C\uDFB5"
                 )
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
@@ -203,12 +203,12 @@ object ShareUtils {
     ): Boolean = withContext(Dispatchers.IO) {
         val bitmap = createCardBitmap(context, song, format, lyricsExcerpt, accentColorInt)
         try {
-            val filename = "Spotifly_${song.title.filter { it.isLetterOrDigit() }}_${System.currentTimeMillis()}.png"
+            val filename = "Dhwani_${song.title.filter { it.isLetterOrDigit() }}_${System.currentTimeMillis()}.png"
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val values = ContentValues().apply {
                     put(MediaStore.Images.Media.DISPLAY_NAME, filename)
                     put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-                    put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Spotifly")
+                    put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Dhwani")
                     put(MediaStore.Images.Media.IS_PENDING, 1)
                 }
                 val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
@@ -220,20 +220,20 @@ object ShareUtils {
                     values.put(MediaStore.Images.Media.IS_PENDING, 0)
                     context.contentResolver.update(uri, values, null, null)
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(context, "Saved image to Pictures/Spotifly", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "Saved image to Pictures/Dhwani", Toast.LENGTH_SHORT).show()
                     }
                     return@withContext true
                 }
             } else {
                 @Suppress("DEPRECATION")
                 val picturesDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES)
-                val spotiflyDir = File(picturesDir, "Spotifly").apply { mkdirs() }
+                val spotiflyDir = File(picturesDir, "Dhwani").apply { mkdirs() }
                 val targetFile = File(spotiflyDir, filename)
                 FileOutputStream(targetFile).use { out ->
                     bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
                 }
                 withContext(Dispatchers.Main) {
-                    Toast.makeText(context, "Saved image to Pictures/Spotifly", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "Saved image to Pictures/Dhwani", Toast.LENGTH_SHORT).show()
                 }
                 return@withContext true
             }
@@ -329,7 +329,7 @@ object ShareUtils {
             textAlign = Paint.Align.CENTER
             letterSpacing = 0.18f
         }
-        canvas.drawText("SPOTIFLY", width / 2f, brandY, brandPaint)
+        canvas.drawText("DHWANI", width / 2f, brandY, brandPaint)
 
         val subBrandPaint = Paint().apply {
             isAntiAlias = true
@@ -508,7 +508,7 @@ object ShareUtils {
             textAlign = Paint.Align.CENTER
             letterSpacing = 0.14f
         }
-        canvas.drawText("PLAY ON SPOTIFLY", width / 2f, footerY, footerPaint)
+        canvas.drawText("PLAY ON DHWANI", width / 2f, footerY, footerPaint)
 
         bitmap
     }

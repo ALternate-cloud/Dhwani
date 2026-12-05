@@ -90,7 +90,7 @@ class NowPlayingWidgetProvider : AppWidgetProvider() {
             )
             views.setTextViewText(
                 R.id.widget_artist,
-                state.artist.ifBlank { "Open Spotifly to pick a track" }
+                state.artist.ifBlank { "Open Dhwani to pick a track" }
             )
             views.setImageViewResource(
                 R.id.widget_play_pause,

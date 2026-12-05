@@ -693,7 +693,7 @@ fun PlaylistDetailView(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Choose a portable format (.m3u8 for external players, .json for full lossless Spotifly backup).",
+                        text = "Choose a portable format (.m3u8 for external players, .json for full lossless Dhwani backup).",
                         color = SpotifyTextSecondary,
                         fontSize = 13.sp
                     )

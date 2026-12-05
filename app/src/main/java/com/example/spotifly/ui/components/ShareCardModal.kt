@@ -244,7 +244,7 @@ fun ShareCardModal(
                     // Card Header Badge
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = "SPOTIFLY",
+                            text = "DHWANI",
                             color = Color.White,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Black,
@@ -357,7 +357,7 @@ fun ShareCardModal(
 
                     // Card Footer
                     Text(
-                        text = "PLAY ON SPOTIFLY",
+                        text = "PLAY ON DHWANI",
                         color = Color(0x88FFFFFF),
                         fontSize = 8.sp,
                         fontWeight = FontWeight.SemiBold,

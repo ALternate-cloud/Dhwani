@@ -29,6 +29,7 @@ object PlaybackResolver {
         val sourceType: SourceType,
         val sourceId: String,
         val streamUrl: String? = null,
+        val maxBitrateKbps: Int = 160,
         val resolvedAtNanos: Long = System.nanoTime()
     )
 
@@ -77,7 +78,12 @@ object PlaybackResolver {
             }
             val refreshed = refreshFromCached(track, cached)
             if (refreshed != null && refreshed.streamUrl != null) {
-                resolutionCache[cacheKey] = CachedResolution(cached.sourceType, cached.sourceId, refreshed.streamUrl)
+                resolutionCache[cacheKey] = CachedResolution(
+                    cached.sourceType,
+                    cached.sourceId,
+                    refreshed.streamUrl,
+                    refreshed.maxBitrateKbps
+                )
                 return@withContext refreshed
             }
         }
@@ -86,7 +92,12 @@ object PlaybackResolver {
         val saavnTrack = resolveViaJioSaavn(track)
         if (saavnTrack != null && saavnTrack.streamUrl != null) {
             val saavnId = saavnTrack.sourceIds.saavn ?: saavnTrack.id.removePrefix("saavn_")
-            resolutionCache[cacheKey] = CachedResolution(SourceType.SAAVN, saavnId, saavnTrack.streamUrl)
+            resolutionCache[cacheKey] = CachedResolution(
+                SourceType.SAAVN,
+                saavnId,
+                saavnTrack.streamUrl,
+                saavnTrack.maxBitrateKbps
+            )
             return@withContext saavnTrack
         }
 
@@ -114,7 +125,7 @@ object PlaybackResolver {
             SourceType.SAAVN -> sourceIds.copy(saavn = cached.sourceId)
             SourceType.YTMUSIC -> sourceIds.copy(ytmusic = cached.sourceId)
         }
-        return copy(streamUrl = url, isPlayable = true, sourceIds = ids)
+        return copy(streamUrl = url, isPlayable = true, sourceIds = ids, maxBitrateKbps = cached.maxBitrateKbps)
     }
 
     private fun trackCacheKey(track: Song): String {
@@ -128,11 +139,12 @@ object PlaybackResolver {
     private suspend fun refreshFromCached(track: Song, cached: CachedResolution): Song? {
         return when (cached.sourceType) {
             SourceType.SAAVN -> {
-                val streamUrl = fetchSaavnStreamUrlById(cached.sourceId)
-                if (streamUrl != null) {
+                val resolved = fetchSaavnStreamById(cached.sourceId)
+                if (resolved != null) {
                     track.copy(
-                        streamUrl = streamUrl,
+                        streamUrl = resolved.first,
                         isPlayable = true,
+                        maxBitrateKbps = resolved.second,
                         sourceIds = track.sourceIds.copy(saavn = cached.sourceId)
                     )
                 } else null
@@ -160,11 +172,12 @@ object PlaybackResolver {
             ?: if (requested.id.startsWith("saavn_")) requested.id.removePrefix("saavn_") else null
 
         if (!directSaavnId.isNullOrBlank()) {
-            val streamUrl = fetchSaavnStreamUrlById(directSaavnId)
-            if (streamUrl != null) {
+            val resolved = fetchSaavnStreamById(directSaavnId)
+            if (resolved != null) {
                 return requested.copy(
-                    streamUrl = streamUrl,
+                    streamUrl = resolved.first,
                     isPlayable = true,
+                    maxBitrateKbps = resolved.second,
                     sourceIds = requested.sourceIds.copy(saavn = directSaavnId)
                 )
             }
@@ -191,14 +204,22 @@ object PlaybackResolver {
 
         if (bestCandidate != null) {
             val saavnId = bestCandidate.optString("id", "")
+            val moreInfo = bestCandidate.optJSONObject("more_info")
             val encryptedUrl = bestCandidate.optString("encrypted_media_url", "")
-            val streamUrl = getHighestQualitySaavnStream(encryptedUrl)
+                .ifBlank { moreInfo?.optString("encrypted_media_url", "").orEmpty() }
+            val has320Flag = when {
+                bestCandidate.has("320kbps") -> bestCandidate.optString("320kbps").equals("true", true) || bestCandidate.optBoolean("320kbps", false)
+                moreInfo?.has("320kbps") == true -> moreInfo.optString("320kbps").equals("true", true) || moreInfo.optBoolean("320kbps", false)
+                else -> null
+            }
+            val resolved = getHighestQualitySaavnStream(encryptedUrl, has320Flag)
 
-            if (!streamUrl.isNullOrBlank() && saavnId.isNotBlank()) {
+            if (resolved != null && saavnId.isNotBlank()) {
                 val durationSec = bestCandidate.optLong("duration", 0L)
                 return requested.copy(
-                    streamUrl = streamUrl,
+                    streamUrl = resolved.first,
                     isPlayable = true,
+                    maxBitrateKbps = resolved.second,
                     durationSec = if (durationSec > 0) durationSec else requested.durationSec,
                     durationMs = if (durationSec > 0) durationSec * 1000L else requested.durationMs,
                     sourceIds = requested.sourceIds.copy(saavn = saavnId)
@@ -209,7 +230,7 @@ object PlaybackResolver {
         return null
     }
 
-    private suspend fun fetchSaavnStreamUrlById(saavnId: String): String? {
+    private suspend fun fetchSaavnStreamById(saavnId: String): Pair<String, Int>? {
         return runCatching {
             val url = "https://www.jiosaavn.com/api.php?__call=song.getDetails&_format=json&pids=$saavnId"
             val request = Request.Builder()
@@ -225,7 +246,12 @@ object PlaybackResolver {
                 val json = JSONObject(body)
                 val songObj = json.optJSONObject(saavnId) ?: return@use null
                 val encUrl = songObj.optString("encrypted_media_url", "")
-                getHighestQualitySaavnStream(encUrl)
+                val has320Flag = if (songObj.has("320kbps")) {
+                    songObj.optString("320kbps").equals("true", true) || songObj.optBoolean("320kbps", false)
+                } else {
+                    null
+                }
+                getHighestQualitySaavnStream(encUrl, has320Flag)
             }
         }.getOrNull()
     }
@@ -259,7 +285,10 @@ object PlaybackResolver {
      */
     // JioSaavn supplies DES/ECB encrypted URLs. This only decrypts its wire format.
     @android.annotation.SuppressLint("GetInstance")
-    private fun getHighestQualitySaavnStream(encryptedMediaUrl: String): String? {
+    private fun getHighestQualitySaavnStream(
+        encryptedMediaUrl: String,
+        has320Flag: Boolean? = null
+    ): Pair<String, Int>? {
         if (encryptedMediaUrl.isBlank()) return null
         return try {
             val cipher = Cipher.getInstance("DES/ECB/PKCS5Padding")
@@ -271,13 +300,14 @@ object PlaybackResolver {
             val decryptedBytes = cipher.doFinal(decodedBytes)
             val rawUrl = String(decryptedBytes, Charsets.UTF_8).trim()
             if (rawUrl.startsWith("http")) {
-                // Use 320 kbps if present (standard JioSaavn CDN replaces _96 with _320)
-                val url320 = rawUrl.replace("_96.mp4", "_320.mp4")
-                if (probeUrlAvailable(url320)) {
-                    url320
-                } else {
-                    rawUrl.replace("_96.mp4", "_160.mp4")
+                val url320 = rawUrl.replace(Regex("_(96|160|320)(\\.mp4)(\\?.*)?$")) { m ->
+                    "_320${m.groupValues[2]}${m.groupValues[3]}"
                 }
+                val url160 = rawUrl.replace(Regex("_(96|160|320)(\\.mp4)(\\?.*)?$")) { m ->
+                    "_160${m.groupValues[2]}${m.groupValues[3]}"
+                }
+                val supports320 = has320Flag ?: probeUrlAvailable(url320)
+                if (supports320) url320 to 320 else url160 to 160
             } else null
         } catch (e: Exception) {
             null

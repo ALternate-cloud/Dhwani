@@ -43,7 +43,9 @@ data class Song(
     val durationSec: Long = if (durationMs > 0) durationMs / 1000L else 0L,
     val isrc: String? = null,
     val sourceIds: SourceIds = SourceIds(),
-    val isPlayable: Boolean = true
+    val isPlayable: Boolean = true,
+    /** Highest bitrate exposed by the catalogue for this stream (96, 160, or 320 kbps). */
+    val maxBitrateKbps: Int = 160
 ) {
     val displayArtist: String
         get() = if (artists.isNotEmpty()) artists.joinToString(", ") else artist.ifBlank { "Unknown Artist" }

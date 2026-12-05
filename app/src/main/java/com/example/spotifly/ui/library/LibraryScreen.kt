@@ -508,7 +508,7 @@ fun LibraryScreen(
                 onCreatePlaylist = { showCreatePlaylistDialog = true },
                 onImportPlaylist = { showImportPlaylistDialog = true },
                 onBackupAllPlaylists = {
-                    backupAllPicker.launch("Spotifly_Playlists_Backup.json")
+                    backupAllPicker.launch("Dhwani_Playlists_Backup.json")
                 }
             )
 
@@ -652,7 +652,7 @@ fun LibraryScreen(
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "Allow Spotifly to scan and play audio files saved on your phone.",
+                                text = "Allow Dhwani to scan and play audio files saved on your phone.",
                                 color = SpotifyTextSecondary,
                                 fontSize = 13.sp,
                                 modifier = Modifier.padding(horizontal = 16.dp)
@@ -780,7 +780,7 @@ fun LibraryScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Pick an .m3u, .m3u8, or Spotifly .json backup file, or paste track lines below:",
+                        text = "Pick an .m3u, .m3u8, or Dhwani .json backup file, or paste track lines below:",
                         color = SpotifyTextSecondary,
                         fontSize = 12.sp
                     )

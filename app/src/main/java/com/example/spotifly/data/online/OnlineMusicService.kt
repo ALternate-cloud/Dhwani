@@ -62,7 +62,7 @@ object OnlineMusicService {
     }
     private val lyricsCacheLock = Any()
 
-    // Curated trending hits with direct full-length 160kbps audio streams
+    // Curated trending hits with direct full-length up to 320kbps audio streams
     val trendingHits: List<Song> = listOf(
         Song(
             id = "saavn_starboy",
@@ -71,8 +71,9 @@ object OnlineMusicService {
             album = "Starboy",
             durationMs = 230000L,
             artworkUrl = "https://c.saavncdn.com/372/Starboy-English-2016-500x500.jpg",
-            streamUrl = "https://aac.saavncdn.com/372/38de816bee7a6df4607f1f0e6822c5bc_160.mp4",
-            isLocal = false
+            streamUrl = "https://aac.saavncdn.com/372/38de816bee7a6df4607f1f0e6822c5bc_320.mp4",
+            isLocal = false,
+            maxBitrateKbps = 320
         ),
         Song(
             id = "saavn_blinding_lights",
@@ -81,8 +82,9 @@ object OnlineMusicService {
             album = "After Hours",
             durationMs = 200000L,
             artworkUrl = "https://c.saavncdn.com/077/After-Hours-English-2020-20260804045014-500x500.jpg",
-            streamUrl = "https://aac.saavncdn.com/077/0b02a92687d1ae3369b6859f44872e52_160.mp4",
-            isLocal = false
+            streamUrl = "https://aac.saavncdn.com/077/0b02a92687d1ae3369b6859f44872e52_320.mp4",
+            isLocal = false,
+            maxBitrateKbps = 320
         ),
         Song(
             id = "saavn_espresso",
@@ -91,8 +93,9 @@ object OnlineMusicService {
             album = "Espresso",
             durationMs = 175000L,
             artworkUrl = "https://c.saavncdn.com/111/Espresso-English-2024-20240412064803-500x500.jpg",
-            streamUrl = "https://aac.saavncdn.com/111/cf81f6eb5b6768fe2e1ddf9335124a5f_160.mp4",
-            isLocal = false
+            streamUrl = "https://aac.saavncdn.com/111/cf81f6eb5b6768fe2e1ddf9335124a5f_320.mp4",
+            isLocal = false,
+            maxBitrateKbps = 320
         ),
         Song(
             id = "saavn_die_with_a_smile",
@@ -101,8 +104,9 @@ object OnlineMusicService {
             album = "Die With A Smile",
             durationMs = 250000L,
             artworkUrl = "https://c.saavncdn.com/060/Die-With-A-Smile-English-2024-20240816103634-500x500.jpg",
-            streamUrl = "https://aac.saavncdn.com/060/05bb6ae7a01edcbd8e0d859d2fa1d83d_160.mp4",
-            isLocal = false
+            streamUrl = "https://aac.saavncdn.com/060/05bb6ae7a01edcbd8e0d859d2fa1d83d_320.mp4",
+            isLocal = false,
+            maxBitrateKbps = 320
         ),
         Song(
             id = "saavn_birds_of_a_feather",
@@ -111,8 +115,9 @@ object OnlineMusicService {
             album = "HIT ME HARD AND SOFT",
             durationMs = 210000L,
             artworkUrl = "https://c.saavncdn.com/707/HIT-ME-HARD-AND-SOFT-English-2024-20240517063536-500x500.jpg",
-            streamUrl = "https://aac.saavncdn.com/707/761fa325ce0600e1463336f0431d82b3_160.mp4",
-            isLocal = false
+            streamUrl = "https://aac.saavncdn.com/707/761fa325ce0600e1463336f0431d82b3_320.mp4",
+            isLocal = false,
+            maxBitrateKbps = 320
         ),
         Song(
             id = "saavn_levitating",
@@ -121,8 +126,9 @@ object OnlineMusicService {
             album = "Future Nostalgia",
             durationMs = 203000L,
             artworkUrl = "https://c.saavncdn.com/207/Dua-Lipa-Live-From-Mexico-English-2026-20260526161014-500x500.jpg",
-            streamUrl = "https://aac.saavncdn.com/207/35add090eadc52dbd0205f0f4500176b_160.mp4",
-            isLocal = false
+            streamUrl = "https://aac.saavncdn.com/207/35add090eadc52dbd0205f0f4500176b_320.mp4",
+            isLocal = false,
+            maxBitrateKbps = 320
         ),
         Song(
             id = "saavn_flowers",
@@ -131,8 +137,9 @@ object OnlineMusicService {
             album = "Endless Summer Vacation",
             durationMs = 200000L,
             artworkUrl = "https://c.saavncdn.com/361/Endless-Summer-Vacation-English-2023-20230830062637-500x500.jpg",
-            streamUrl = "https://aac.saavncdn.com/361/76f4573834ee4db705e0a80818878dca_160.mp4",
-            isLocal = false
+            streamUrl = "https://aac.saavncdn.com/361/76f4573834ee4db705e0a80818878dca_320.mp4",
+            isLocal = false,
+            maxBitrateKbps = 320
         ),
         Song(
             id = "saavn_believer",
@@ -141,8 +148,9 @@ object OnlineMusicService {
             album = "Evolve",
             durationMs = 204000L,
             artworkUrl = "https://c.saavncdn.com/248/Evolve-English-2018-20260605220036-500x500.jpg",
-            streamUrl = "https://aac.saavncdn.com/248/46944eb7b4b31f5b0abf5eb2e1be2d2a_160.mp4",
-            isLocal = false
+            streamUrl = "https://aac.saavncdn.com/248/46944eb7b4b31f5b0abf5eb2e1be2d2a_320.mp4",
+            isLocal = false,
+            maxBitrateKbps = 320
         )
     )
 
@@ -171,7 +179,7 @@ object OnlineMusicService {
         } else {
             Request.Builder()
                 .url(url)
-                .header("User-Agent", "Spotifly-Android/2.0")
+                .header("User-Agent", "Dhwani-Android/2.1")
                 .build()
         }
         runCatching {
@@ -498,11 +506,23 @@ object OnlineMusicService {
                 .replace("\\/", "/")
                 .ifEmpty { null }
 
+            val moreInfo = item.optJSONObject("more_info")
+            val has320 = item.optString("320kbps").equals("true", ignoreCase = true) ||
+                item.optBoolean("320kbps", false) ||
+                moreInfo?.optString("320kbps")?.equals("true", ignoreCase = true) == true ||
+                moreInfo?.optBoolean("320kbps", false) == true
+
             val encryptedUrl = item.optString("encrypted_media_url", "")
-            val decryptedStream = decryptMediaUrl(encryptedUrl)
+                .ifBlank { moreInfo?.optString("encrypted_media_url", "").orEmpty() }
+            val decryptedStream = decryptMediaUrl(encryptedUrl, has320)
             val fallbackPreview = item.optString("media_preview_url", "").replace("\\/", "/")
 
             val finalStreamUrl = decryptedStream ?: fallbackPreview.ifEmpty { null }
+            val maxBitrateKbps = when {
+                decryptedStream != null && has320 -> 320
+                decryptedStream != null -> 160
+                else -> 96
+            }
 
             Song(
                 id = "saavn_$id",
@@ -521,7 +541,8 @@ object OnlineMusicService {
                 albumId = item.optString("albumid").ifBlank { null },
                 artistId = item.optString("primary_artists_id").split(",").firstOrNull()?.trim()?.ifBlank { null },
                 sourceIds = SourceIds(saavn = id),
-                isPlayable = !finalStreamUrl.isNullOrBlank()
+                isPlayable = !finalStreamUrl.isNullOrBlank(),
+                maxBitrateKbps = maxBitrateKbps
             )
         } catch (e: Exception) {
             null
@@ -534,7 +555,7 @@ object OnlineMusicService {
         val url = "https://itunes.apple.com/search?term=$encodedQuery&country=$country&media=music&entity=song&limit=$limit"
         val request = Request.Builder()
             .url(url)
-            .header("User-Agent", "Spotifly-Android/2.0")
+            .header("User-Agent", "Dhwani-Android/2.1")
             .build()
 
         val response = request.await()
@@ -779,7 +800,7 @@ object OnlineMusicService {
 
     // JioSaavn supplies DES/ECB encrypted URLs. This only decrypts its wire format.
     @android.annotation.SuppressLint("GetInstance")
-    private fun decryptMediaUrl(encryptedMediaUrl: String): String? {
+    private fun decryptMediaUrl(encryptedMediaUrl: String, has320: Boolean = false): String? {
         if (encryptedMediaUrl.isBlank()) return null
         return try {
             val cipher = Cipher.getInstance("DES/ECB/PKCS5Padding")
@@ -791,7 +812,10 @@ object OnlineMusicService {
             val decryptedBytes = cipher.doFinal(decodedBytes)
             val rawUrl = String(decryptedBytes, Charsets.UTF_8).trim()
             if (rawUrl.startsWith("http")) {
-                rawUrl.replace("_96.mp4", "_160.mp4")
+                val targetBitrate = if (has320) 320 else 160
+                rawUrl.replace(Regex("_(96|160|320)(\\.mp4)(\\?.*)?$")) { match ->
+                    "_${targetBitrate}${match.groupValues[2]}${match.groupValues[3]}"
+                }
             } else {
                 null
             }
@@ -831,7 +855,7 @@ object OnlineMusicService {
             val url = "https://lrclib.net/api/get?track_name=$encodedTitle&artist_name=$encodedArtist&duration=$durationSec"
             val request = Request.Builder()
                 .url(url)
-                .header("User-Agent", "Spotifly-Android/2.0 (https://github.com/example/spotifly)")
+                .header("User-Agent", "Dhwani-Android/2.1")
                 .build()
 
             val response = request.await()
@@ -848,7 +872,7 @@ object OnlineMusicService {
                 val searchUrl = "https://lrclib.net/api/search?track_name=$encodedTitle&artist_name=$encodedArtist"
                 val searchReq = Request.Builder()
                     .url(searchUrl)
-                    .header("User-Agent", "Spotifly-Android/2.0 (https://github.com/example/spotifly)")
+                    .header("User-Agent", "Dhwani-Android/2.1")
                     .build()
                 searchReq.await().use { res ->
                     if (res.isSuccessful) {

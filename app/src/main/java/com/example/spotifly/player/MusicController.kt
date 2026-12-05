@@ -26,6 +26,7 @@ import com.example.spotifly.data.local.LocalMusicRepository
 import com.example.spotifly.data.offline.OfflineMusicManager
 import com.example.spotifly.data.online.OnlineMusicService
 import com.example.spotifly.data.online.PlaybackResolver
+import com.example.spotifly.data.online.StreamQualityResolver
 import com.example.spotifly.data.podcast.PodcastRepository
 import com.example.spotifly.data.prefs.UserPreferencesManager
 import com.example.spotifly.data.stats.ListeningStatsManager
@@ -43,6 +44,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -104,6 +107,7 @@ class MusicController private constructor(private val context: Context) {
     private var pendingAction: ((MediaController) -> Unit)? = null
     private var erroredSongId: String? = null
     private var erroredSongRetries = 0
+    private val steppedDownUrls = mutableMapOf<String, String>()
 
     /** Set while restoring a stored speed, so it is not written back as a new preference. */
     @Volatile
@@ -116,6 +120,14 @@ class MusicController private constructor(private val context: Context) {
             prefs.favoriteSongs.collect { songs ->
                 _favorites.value = songs.map { it.id }.toSet()
             }
+        }
+        scope.launch {
+            combine(prefs.streamQuality, prefs.dataSaver) { q, ds -> q to ds }
+                .drop(1)
+                .collect {
+                    steppedDownUrls.clear()
+                    refreshQueueQuality()
+                }
         }
         initializeController()
         startPositionTicker()
@@ -263,6 +275,22 @@ class MusicController private constructor(private val context: Context) {
                 if (failedSong != null && failedId == resolvingTransitionSongId && !failedSong.hasPlayableSource()) {
                     return
                 }
+                val controller = mediaController
+                if (failedSong != null && controller != null && !failedSong.isLocal && !failedSong.isPodcast) {
+                    val idx = controller.currentMediaItemIndex
+                    val currentUri = controller.currentMediaItem?.localConfiguration?.uri?.toString()
+                    val fallbackUrl = StreamQualityResolver.stepDownUrl(currentUri)
+                    if (fallbackUrl != null && steppedDownUrls[failedSong.id] != fallbackUrl) {
+                        steppedDownUrls[failedSong.id] = fallbackUrl
+                        val pos = controller.currentPosition.coerceAtLeast(0L)
+                        controller.replaceMediaItem(idx, failedSong.toMediaItem())
+                        if (pos > 0L) controller.seekTo(idx, pos)
+                        controller.prepare()
+                        controller.play()
+                        return
+                    }
+                }
+
                 val retries = if (failedId == erroredSongId) erroredSongRetries + 1 else 1
                 erroredSongId = failedId
                 erroredSongRetries = retries
@@ -1447,6 +1475,33 @@ class MusicController private constructor(private val context: Context) {
         }
     }
 
+    private fun refreshQueueQuality() {
+        val controller = mediaController ?: return
+        val queue = _playbackState.value.queue
+        if (queue.isEmpty()) return
+
+        val count = minOf(queue.size, controller.mediaItemCount)
+        val currentIdx = controller.currentMediaItemIndex
+        for (i in 0 until count) {
+            val song = queue[i]
+            if (song.isLocal || song.isPodcast) continue
+            val updatedItem = song.toMediaItem()
+            val existingUri = controller.getMediaItemAt(i).localConfiguration?.uri
+            if (existingUri == updatedItem.localConfiguration?.uri) continue
+
+            if (i == currentIdx) {
+                val pos = controller.currentPosition.coerceAtLeast(0L)
+                val wasPlaying = controller.isPlaying || controller.playWhenReady
+                controller.replaceMediaItem(i, updatedItem)
+                if (pos > 0L) controller.seekTo(i, pos)
+                controller.prepare()
+                if (wasPlaying) controller.play()
+            } else {
+                controller.replaceMediaItem(i, updatedItem)
+            }
+        }
+    }
+
     private fun Song.toMediaItem(): MediaItem {
         val uri = when {
             isLocal && !contentUriString.isNullOrEmpty() -> (contentUriString).toUri()
@@ -1459,7 +1514,14 @@ class MusicController private constructor(private val context: Context) {
                 if (offlineFile.exists() && offlineFile.length() > 0) {
                     Uri.fromFile(offlineFile)
                 } else {
-                    (streamUrl ?: "").toUri()
+                    val resolved = steppedDownUrls[id] ?: StreamQualityResolver.resolveUrl(
+                        rawUrl = streamUrl,
+                        quality = prefs.streamQuality.value,
+                        dataSaver = prefs.dataSaver.value,
+                        isUnmeteredNetwork = StreamQualityResolver.isUnmeteredNetwork(context),
+                        maxAvailableKbps = maxBitrateKbps
+                    )
+                    (resolved ?: "").toUri()
                 }
             }
         }

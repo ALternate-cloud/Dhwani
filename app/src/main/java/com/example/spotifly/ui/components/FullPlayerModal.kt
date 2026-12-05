@@ -72,8 +72,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.example.spotifly.data.online.StreamQualityResolver
 import com.example.spotifly.model.PlaybackState
 import com.example.spotifly.model.RepeatMode
+import com.example.spotifly.model.StreamQuality
 import com.example.spotifly.theme.DarkPalette
 import com.example.spotifly.theme.Glassmorphism
 import com.example.spotifly.theme.LocalSpotiflyPalette
@@ -115,6 +117,8 @@ fun FullPlayerModal(
     downloadProgressPercent: Int? = null,
     sleepTimerEndMs: Long? = null,
     sleepAtEndOfTrack: Boolean = false,
+    streamQuality: StreamQuality = StreamQuality.AUTO,
+    dataSaver: Boolean = false,
     onDismiss: () -> Unit,
     onPlayPauseClick: () -> Unit,
     onSeekTo: (Long) -> Unit,
@@ -449,12 +453,37 @@ fun FullPlayerModal(
 
                             Spacer(modifier = Modifier.height(14.dp))
 
-                            // Dual Frosted Glass Badges (matching reference photo above title)
+                            // Dual Frosted Glass Badges (reflecting real active audio tier)
+                            val isUnmetered = remember(song.id, streamQuality, dataSaver) {
+                                StreamQualityResolver.isUnmeteredNetwork(context)
+                            }
+                            val activeKbps = StreamQualityResolver.resolvedBitrateKbps(
+                                song = song,
+                                quality = streamQuality,
+                                dataSaver = dataSaver,
+                                isUnmeteredNetwork = isUnmetered
+                            )
+                            val tierLabel = when {
+                                song.isPodcast -> "PODCAST"
+                                song.isLocal -> "DEVICE AUDIO"
+                                isDownloaded -> "OFFLINE AUDIO"
+                                dataSaver -> "DATA SAVER"
+                                (activeKbps ?: 0) >= 320 -> "HIGH QUALITY"
+                                activeKbps != null -> "AAC STREAM"
+                                else -> "STREAMING"
+                            }
+                            val bitrateLabel = when {
+                                song.isPodcast -> "SPOKEN"
+                                song.isLocal -> "LOCAL"
+                                isDownloaded -> "SAVED"
+                                activeKbps != null -> "$activeKbps KBPS"
+                                else -> "AUDIO"
+                            }
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                // Lossless Audio Glass Pill
+                                // Quality Tier Glass Pill
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(12.dp))
@@ -463,7 +492,7 @@ fun FullPlayerModal(
                                         .padding(horizontal = 9.dp, vertical = 3.dp)
                                 ) {
                                     Text(
-                                        text = "LOSSLESS AUDIO",
+                                        text = tierLabel,
                                         color = SpotifyGreenBright,
                                         fontSize = 9.sp,
                                         fontWeight = FontWeight.Bold,
@@ -480,7 +509,7 @@ fun FullPlayerModal(
                                         .padding(horizontal = 9.dp, vertical = 3.dp)
                                 ) {
                                     Text(
-                                        text = "320 KBPS",
+                                        text = bitrateLabel,
                                         color = Color(0xEEFFFFFF),
                                         fontSize = 9.sp,
                                         fontWeight = FontWeight.Bold,
