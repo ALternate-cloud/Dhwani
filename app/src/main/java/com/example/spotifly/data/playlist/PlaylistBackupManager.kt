@@ -18,7 +18,7 @@ data class PlaylistBackupBundle(
 )
 
 /**
- * Pure, deterministic serializer/parser for Spotifly playlist backup bundles (`.json`)
+ * Pure, deterministic serializer/parser for Dhwani playlist backup bundles (`.json`)
  * and standard extended playlists (`.m3u` / `.m3u8` / plain text lines).
  */
 object PlaylistBackupManager {

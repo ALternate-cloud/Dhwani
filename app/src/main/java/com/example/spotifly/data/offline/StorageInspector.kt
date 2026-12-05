@@ -30,7 +30,7 @@ data class StorageBreakdown(
 }
 
 /**
- * Inspects exact on-device byte allocations across Spotifly's offline tracks,
+ * Inspects exact on-device byte allocations across Dhwani's offline tracks,
  * podcast downloads, Coil image cache, shared exports/cards, and device free space.
  */
 object StorageInspector {

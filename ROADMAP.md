@@ -1,6 +1,6 @@
-# 🎵 Spotifly Feature Roadmap & Enhancement Plan
+# 🎵 Dhwani Feature Roadmap & Enhancement Plan
 
-This document tracks planned features, user experience enhancements, and architectural expansions for **Spotifly** (native Android music player built with Jetpack Compose & AndroidX Media3).
+This document tracks planned features, user experience enhancements, and architectural expansions for **Dhwani** (native Android music player built with Jetpack Compose & AndroidX Media3).
 
 ---
 

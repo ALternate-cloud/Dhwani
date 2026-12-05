@@ -159,7 +159,7 @@ object ShareUtils {
     ) = withContext(Dispatchers.IO) {
         val bitmap = createCardBitmap(context, song, format, lyricsExcerpt, accentColorInt)
         val imagesDir = File(context.cacheDir, "shared_images").apply { mkdirs() }
-        val imageFile = File(imagesDir, "spotifly_${song.id.hashCode()}_${System.currentTimeMillis()}.png")
+        val imageFile = File(imagesDir, "dhwani_${song.id.hashCode()}_${System.currentTimeMillis()}.png")
 
         FileOutputStream(imageFile).use { out ->
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
@@ -192,7 +192,7 @@ object ShareUtils {
 
     /**
      * Saves the generated high-resolution card bitmap directly to the device's
-     * Pictures/Spotifly directory in MediaStore.
+     * Pictures/Dhwani directory in MediaStore.
      */
     suspend fun saveCardToGallery(
         context: Context,
@@ -498,7 +498,7 @@ object ShareUtils {
             currentBottom = quoteTop + quoteBoxHeight
         }
 
-        // 9. Footer: Play on Spotifly
+        // 9. Footer: Play on Dhwani
         val footerY = if (format == ShareCardFormat.STORY_9_16) height - 120f else height - 55f
         val footerPaint = Paint().apply {
             isAntiAlias = true

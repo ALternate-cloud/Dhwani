@@ -33,9 +33,9 @@ sealed class UpdateCheckResult {
 object AppUpdateChecker {
 
     const val LATEST_RELEASE_URL =
-        "https://api.github.com/repos/ALternate-cloud/Spotifly/releases/latest"
+        "https://api.github.com/repos/ALternate-cloud/Dhwani/releases/latest"
     const val RELEASES_PAGE_FALLBACK_URL =
-        "https://github.com/ALternate-cloud/Spotifly/releases/latest"
+        "https://github.com/ALternate-cloud/Dhwani/releases/latest"
 
     private const val PREFS_NAME = "spotifly_update_prefs"
     private const val KEY_LAST_AUTO_CHECK_MS = "last_auto_check_ms"
@@ -154,7 +154,7 @@ object AppUpdateChecker {
         val requestBuilder = Request.Builder()
             .url(LATEST_RELEASE_URL)
             .header("Accept", "application/vnd.github+json")
-            .header("User-Agent", "Spotifly-Android")
+            .header("User-Agent", "Dhwani-Android")
         if (force) {
             requestBuilder.header("Cache-Control", "no-cache")
         }

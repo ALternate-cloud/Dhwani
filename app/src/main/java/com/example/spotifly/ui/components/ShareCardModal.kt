@@ -73,7 +73,7 @@ import kotlinx.coroutines.launch
  * - Select between 9:16 vertical Story and 1:1 Square Card
  * - Optional quote card for synchronized lyrics
  * - Direct 1-tap "Share to Stories / Apps" via FileProvider (image/png)
- * - Save directly to local gallery (Pictures/Spotifly)
+ * - Save directly to local gallery (Pictures/Dhwani)
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

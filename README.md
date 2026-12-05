@@ -1,16 +1,16 @@
-# 🎵 Spotifly — Dark Cinematic Android Music Player
+# 🎵 Dhwani — Dark Cinematic Android Music Player
 
 <p align="center">
-  <a href="https://github.com/ALternate-cloud/Spotifly/releases/download/v2.1/Spotifly-2.1.apk"><strong>Download Spotifly 2.1 APK</strong></a>
+  <a href="https://github.com/ALternate-cloud/Dhwani/releases/download/v2.2/Dhwani-v2.2.apk"><strong>Download Dhwani 2.2 APK</strong></a>
   &nbsp;•&nbsp;
-  <a href="https://github.com/ALternate-cloud/Spotifly/releases/tag/v2.1"><strong>Release Notes & SHA-256</strong></a>
+  <a href="https://github.com/ALternate-cloud/Dhwani/releases/tag/v2.2"><strong>Release Notes & SHA-256</strong></a>
   &nbsp;•&nbsp;
   <a href="LICENSE"><strong>Non-Commercial License</strong></a>
 </p>
 
-> **Requires Android 7.0 (API 24) or newer.** Download `Spotifly-2.1.apk`, tap it to open, and choose **Install** (allow installation from your browser or file manager if prompted). This is a debug-signed release compatible with `v1.1` / `v1.2` / `v2.0` in-place upgrades so existing users keep their local library.
+> **Requires Android 7.0 (API 24) or newer.** Download `Dhwani-v2.2.apk`, tap it to open, and choose **Install** (allow installation from your browser or file manager if prompted). This is a debug-signed release compatible with `v1.1` / `v1.2` / `v2.0` / `v2.1` in-place upgrades so existing users keep their local library.
 
-**Spotifly** is a native Android music player built with **Jetpack Compose**, **AndroidX Media3 (ExoPlayer)**, and **Material 3**. Version **2.1** adds an **Endless Unlimited Autoplay Queue** with chained tail seeding and infinite queue loading plus an **In-App GitHub Update Checker** (in Settings, About, and as an automatic startup dialog), building on the **2.0** Dark Cinematic visual system with frosted glassmorphism, dual **Curved** and **Immersive** player modes, real-time audio visualizers, tap-to-slide synchronized lyrics, live global/regional charts, lyric search, shareable story cards, granular storage tools, and playlist backup/import.
+**Dhwani** is a native Android music player built with **Jetpack Compose**, **AndroidX Media3 (ExoPlayer)**, and **Material 3**. Version **2.2** unlocks **320 kbps** streaming & downloads (with dynamic `StreamQuality` / Data Saver / metered-network resolution and `320 → 160 → 96` kbps fallback) and introduces the **Dhwani** brand and logo, building on **2.1**'s **Endless Unlimited Autoplay Queue**, **In-App GitHub Update Checker**, and **2.0**'s Dark Cinematic visual system with frosted glassmorphism, dual **Curved** and **Immersive** player modes, real-time audio visualizers, tap-to-slide synchronized lyrics, live global/regional charts, lyric search, shareable story cards, granular storage tools, and playlist backup/import.
 
 ---
 
@@ -59,9 +59,9 @@
 ## 📱 Installing the APK on Your Phone
 
 ### Method 1: Direct APK Download (Recommended)
-1. Download [`Spotifly-2.1.apk`](https://github.com/ALternate-cloud/Spotifly/releases/download/v2.1/Spotifly-2.1.apk) on your Android device.
+1. Download [`Dhwani-v2.2.apk`](https://github.com/ALternate-cloud/Dhwani/releases/download/v2.2/Dhwani-v2.2.apk) on your Android device.
 2. Open the downloaded file and tap **Install** (enable *"Allow from this source"* if prompted).
-3. Launch **Spotifly** and enjoy!
+3. Launch **Dhwani** and enjoy!
 
 ### Method 2: Via USB Cable / ADB
 If you build from source with Developer Options & USB Debugging enabled:
@@ -199,4 +199,4 @@ NODE_PATH="$PWD/.firebase-test-tools/node_modules" .firebase-test-tools/node_mod
 
 Copyright © 2026 **ARYAN ALTERNATE (ALternate-cloud)**.
 
-Spotifly is licensed under a **[Non-Commercial License](LICENSE)** — you are free to view, use, and modify the code for personal and non-commercial purposes, while any commercial use, sale, or monetization requires prior written permission.
+Dhwani is licensed under a **[Non-Commercial License](LICENSE)** — you are free to view, use, and modify the code for personal and non-commercial purposes, while any commercial use, sale, or monetization requires prior written permission.

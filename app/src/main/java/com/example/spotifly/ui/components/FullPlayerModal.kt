@@ -575,7 +575,7 @@ fun FullPlayerModal(
         }
     }
 
-    // Overflow More Options Bottom Sheet (Preserves all Spotifly capabilities)
+    // Overflow More Options Bottom Sheet (Preserves all Dhwani capabilities)
     if (showMoreSheet) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
