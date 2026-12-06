@@ -22,6 +22,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -69,6 +72,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -163,6 +167,7 @@ fun LibraryScreen(
     onSharePlaylistExportFile: (filename: String, mimeType: String, content: String) -> Unit = { _, _, _ -> },
     openPlaylistId: String? = null,
     onPlaylistDeepLinkConsumed: () -> Unit = {},
+    onTogglePlayback: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     var selectedTab by remember { mutableStateOf("Playlists") }
@@ -176,6 +181,8 @@ fun LibraryScreen(
     var searchQuery by remember { mutableStateOf("") }
     var librarySort by remember { mutableStateOf(LibrarySort.RECENT) }
     var playlistSort by remember { mutableStateOf(PlaylistListSort.RECENT) }
+    var showLikedRecords by rememberSaveable { mutableStateOf(false) }
+    val playlistShelfState = rememberLazyListState()
 
     val importFilePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -232,6 +239,7 @@ fun LibraryScreen(
             onDownloadAll = { onDownloadPlaylist(activePlaylist) },
             onSaveExportUri = onSavePlaylistExportUri,
             onShareExportFile = onSharePlaylistExportFile,
+            onTogglePlayback = onTogglePlayback,
             modifier = modifier
         )
         return
@@ -302,6 +310,10 @@ fun LibraryScreen(
 
     val pinnedPlaylists = pinnedPlaylistIds.mapNotNull { id -> visiblePlaylists.find { it.id == id } }
     val unpinnedPlaylists = visiblePlaylists.filterNot { it.id in pinnedPlaylistIds }
+    val likedCollection = remember(favoriteSongs, allSongs, favorites, hideExplicit) {
+        val songs = favoriteSongs.ifEmpty { allSongs.filter { it.id in favorites } }
+        Playlist(id = "liked-songs", name = "Liked Songs", songs = songs.filterNot { hideExplicit && it.isExplicit })
+    }
 
     Column(
         modifier = modifier
@@ -497,12 +509,20 @@ fun LibraryScreen(
             "Playlists" -> PlaylistsTab(
                 pinned = pinnedPlaylists,
                 rest = unpinnedPlaylists,
-                isEmpty = visiblePlaylists.isEmpty(),
+                likedCollection = likedCollection.takeIf {
+                    searchQuery.isBlank() || it.name.contains(searchQuery.trim(), ignoreCase = true)
+                },
+                shelfState = playlistShelfState,
                 searchQuery = searchQuery,
                 layout = libraryLayout,
                 bannerMessage = importBannerMessage,
                 onDismissBanner = { importBannerMessage = null },
                 onOpenPlaylist = { selectedPlaylistId = it.id },
+                onOpenLikedSongs = {
+                    searchQuery = ""
+                    selectedTab = "Liked Songs"
+                },
+                onToggleLayout = onToggleLayout,
                 onSharePlaylist = onSharePlaylist,
                 onTogglePin = { onTogglePinPlaylist(it.id) },
                 onCreatePlaylist = { showCreatePlaylistDialog = true },
@@ -514,10 +534,7 @@ fun LibraryScreen(
 
             "Liked Songs" -> {
                 val likedSongs = LibrarySorting.songs(
-                    visibleSongs(
-                        if (favoriteSongs.isNotEmpty()) favoriteSongs
-                        else allSongs.filter { favorites.contains(it.id) }
-                    ),
+                    likedCollection.songs.filter { LibraryGrouping.matches(it, searchQuery) },
                     librarySort
                 )
                 if (likedSongs.isEmpty()) {
@@ -538,17 +555,35 @@ fun LibraryScreen(
                         modifier = Modifier.fillMaxSize()
                     ) {
                         item { TrackCountLabel("${likedSongs.size} favorite songs") }
-                        itemsIndexed(likedSongs, key = { _, song -> song.id }) { index, song ->
-                            TrackItem(
-                                song = song,
-                                isPlaying = playbackState.currentSong?.id == song.id,
-                                isFavorite = true,
-                                isDownloaded = downloadStatus[song.id] == DownloadStatus.DOWNLOADED || song.isDownloaded,
-                                isDownloading = downloadStatus[song.id] == DownloadStatus.DOWNLOADING,
-                                onClick = { onPlayQueue(likedSongs, index) },
-                                onFavoriteClick = { onFavoriteClick(song) },
-                                onMoreClick = { onTrackMoreClick?.invoke(song) }
-                            )
+                        item {
+                            RecordViewSwitch(showRecords = showLikedRecords, onChange = { showLikedRecords = it })
+                        }
+                        if (showLikedRecords) {
+                            item {
+                                RecordCabinet(
+                                    songs = likedSongs,
+                                    currentSongId = playbackState.currentSong?.id,
+                                    favorites = favorites,
+                                    onPlay = { index -> onPlayQueue(likedSongs, index) },
+                                    onFavorite = onFavoriteClick,
+                                    onMore = onTrackMoreClick?.let { open -> { index -> open(likedSongs[index]) } },
+                                    isPlaying = playbackState.isPlaying,
+                                    onTogglePlayback = onTogglePlayback
+                                )
+                            }
+                        } else {
+                            itemsIndexed(likedSongs, key = { _, song -> song.id }) { index, song ->
+                                TrackItem(
+                                    song = song,
+                                    isPlaying = playbackState.currentSong?.id == song.id,
+                                    isFavorite = true,
+                                    isDownloaded = downloadStatus[song.id] == DownloadStatus.DOWNLOADED || song.isDownloaded,
+                                    isDownloading = downloadStatus[song.id] == DownloadStatus.DOWNLOADING,
+                                    onClick = { onPlayQueue(likedSongs, index) },
+                                    onFavoriteClick = { onFavoriteClick(song) },
+                                    onMoreClick = { onTrackMoreClick?.invoke(song) }
+                                )
+                            }
                         }
                     }
                 }
@@ -855,19 +890,22 @@ fun LibraryScreen(
 private fun PlaylistsTab(
     pinned: List<Playlist>,
     rest: List<Playlist>,
-    isEmpty: Boolean,
+    likedCollection: Playlist?,
+    shelfState: LazyListState,
     searchQuery: String,
     layout: LibraryLayout,
     bannerMessage: String? = null,
     onDismissBanner: () -> Unit = {},
     onOpenPlaylist: (Playlist) -> Unit,
+    onOpenLikedSongs: () -> Unit,
+    onToggleLayout: () -> Unit,
     onSharePlaylist: (Playlist) -> Unit,
     onTogglePin: (Playlist) -> Unit,
     onCreatePlaylist: () -> Unit,
     onImportPlaylist: () -> Unit = {},
     onBackupAllPlaylists: () -> Unit = {}
 ) {
-    if (isEmpty) {
+    if (likedCollection == null && pinned.isEmpty() && rest.isEmpty()) {
         Column(modifier = Modifier.fillMaxSize()) {
             PlaylistManagementActionsRow(
                 bannerMessage = bannerMessage,
@@ -877,8 +915,7 @@ private fun PlaylistsTab(
                 onBackupAllPlaylists = onBackupAllPlaylists
             )
             EmptyLibraryMessage(
-                text = if (searchQuery.isBlank()) "No playlists created yet"
-                else "No playlists match \"$searchQuery\""
+                text = "No playlists match \"$searchQuery\""
             )
         }
         return
@@ -886,7 +923,7 @@ private fun PlaylistsTab(
 
     if (layout == LibraryLayout.GRID) {
         LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
+            columns = GridCells.Adaptive(minSize = 140.dp),
             contentPadding = PaddingValues(bottom = 120.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -901,15 +938,27 @@ private fun PlaylistsTab(
                     onBackupAllPlaylists = onBackupAllPlaylists
                 )
             }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                PlaylistRackHeader("Playlist Wall", "View shelf", onToggleLayout)
+            }
             if (pinned.isNotEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) { SectionLabel("Pinned") }
-                gridItems(pinned, key = { "pinned_${it.id}" }) { playlist ->
-                    PlaylistGridCard(playlist, onOpenPlaylist, onTogglePin)
+            }
+            if (likedCollection != null) {
+                item(key = "liked-songs-tile") {
+                    PlaylistRecordTile(likedCollection, isLikedSongs = true, onClick = onOpenLikedSongs)
                 }
+            }
+            if (pinned.isNotEmpty()) {
+                gridItems(pinned, key = { "pinned_${it.id}" }) { playlist ->
+                    PlaylistWallTile(playlist, isPinned = true, onOpenPlaylist, onTogglePin)
+                }
+            }
+            if (pinned.isNotEmpty() && rest.isNotEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) { SectionLabel("All playlists") }
             }
-            gridItems(rest, key = { it.id }) { playlist ->
-                PlaylistGridCard(playlist, onOpenPlaylist, onTogglePin)
+            gridItems(rest, key = { "playlist_${it.id}" }) { playlist ->
+                PlaylistWallTile(playlist, isPinned = false, onOpenPlaylist, onTogglePin)
             }
         }
         return
@@ -919,6 +968,24 @@ private fun PlaylistsTab(
         contentPadding = PaddingValues(bottom = 120.dp),
         modifier = Modifier.fillMaxSize()
     ) {
+        if (searchQuery.isBlank() || likedCollection != null) {
+            item {
+                PlaylistRackHeader("Playlist Shelf", "View wall", onToggleLayout)
+                LazyRow(
+                    state = shelfState,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (likedCollection != null) {
+                        item(key = "liked-songs-tile") {
+                            PlaylistRecordTile(likedCollection, Modifier.width(142.dp), isLikedSongs = true, onClick = onOpenLikedSongs)
+                        }
+                    }
+                    items(pinned + rest, key = { "playlist_${it.id}" }) { playlist ->
+                        PlaylistRecordTile(playlist, Modifier.width(142.dp), onClick = { onOpenPlaylist(playlist) })
+                    }
+                }
+            }
+        }
         item {
             PlaylistManagementActionsRow(
                 bannerMessage = bannerMessage,
@@ -940,6 +1007,21 @@ private fun PlaylistsTab(
         items(rest, key = { it.id }) { playlist ->
             PlaylistRow(playlist, onOpenPlaylist, onSharePlaylist, onTogglePin, isPinned = false)
         }
+        if (searchQuery.isBlank() && pinned.isEmpty() && rest.isEmpty()) {
+            item { EmptyLibraryMessage("No playlists created yet") }
+        }
+    }
+}
+
+@Composable
+private fun PlaylistRackHeader(title: String, actionLabel: String, onAction: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.weight(1f)) { SectionLabel(title) }
+        TextButton(onClick = onAction) { Text(actionLabel, color = SpotifyGreen) }
     }
 }
 
@@ -1188,34 +1270,31 @@ private fun PlaylistRow(
 }
 
 @Composable
-private fun PlaylistGridCard(
+private fun PlaylistWallTile(
     playlist: Playlist,
+    isPinned: Boolean,
     onOpen: (Playlist) -> Unit,
     onTogglePin: (Playlist) -> Unit
 ) {
-    LibraryEntityCard(
-        title = playlist.name,
-        subtitle = "${playlist.songs.size} tracks",
-        artworkUrl = playlist.coverPath?.let { File(it) } ?: playlist.songs.firstOrNull()?.artworkUrl,
-        isCircle = false,
-        fallback = { Icon(Icons.AutoMirrored.Filled.QueueMusic, null, tint = it) },
-        onClick = { onOpen(playlist) },
-        overlay = {
-            IconButton(
-                onClick = { onTogglePin(playlist) },
-                modifier = Modifier
-                    .size(32.dp)
-                    .background(SpotifyScrim.copy(alpha = 0.55f), CircleShape)
+    Box {
+        PlaylistRecordTile(playlist, onClick = { onOpen(playlist) })
+        IconButton(
+            onClick = { onTogglePin(playlist) },
+            modifier = Modifier.align(Alignment.TopEnd)
+        ) {
+            Box(
+                modifier = Modifier.size(28.dp).background(SpotifyScrim.copy(alpha = 0.8f), CircleShape),
+                contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.PushPin,
-                    contentDescription = "Pin playlist",
-                    tint = SpotifyWhite,
+                    contentDescription = if (isPinned) "Unpin playlist" else "Pin playlist",
+                    tint = if (isPinned) SpotifyGreen else SpotifyWhite,
                     modifier = Modifier.size(16.dp)
                 )
             }
         }
-    )
+    }
 }
 
 @Composable

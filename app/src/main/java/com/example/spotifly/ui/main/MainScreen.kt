@@ -541,6 +541,7 @@ fun MainScreen(
                                 onScanLocalSongs = { viewModel.scanLocalSongs() },
                                 onSongClick = { viewModel.playSong(it) },
                                 onPlayQueue = { songs, index -> viewModel.playQueue(songs, index) },
+                                onTogglePlayback = viewModel::togglePlayPause,
                                 onFavoriteClick = { viewModel.toggleFavorite(it) },
                                 onTrackMoreClick = { selectedTrackForOptions = it },
                                 onCreatePlaylist = { viewModel.createPlaylist(it) },

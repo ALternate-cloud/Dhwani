@@ -1,14 +1,14 @@
 # 🎵 Dhwani — Dark Cinematic Android Music Player
 
 <p align="center">
-  <a href="https://github.com/ALternate-cloud/Dhwani/releases/download/v2.2/Dhwani-v2.2.apk"><strong>Download Dhwani 2.2 APK</strong></a>
+  <a href="https://github.com/ALternate-cloud/Dhwani/releases/download/v2.2.1/Dhwani-v2.2.1.apk"><strong>Download Dhwani 2.2.1 APK</strong></a>
   &nbsp;•&nbsp;
-  <a href="https://github.com/ALternate-cloud/Dhwani/releases/tag/v2.2"><strong>Release Notes & SHA-256</strong></a>
+  <a href="https://github.com/ALternate-cloud/Dhwani/releases/tag/v2.2.1"><strong>Release Notes & SHA-256</strong></a>
   &nbsp;•&nbsp;
   <a href="LICENSE"><strong>Non-Commercial License</strong></a>
 </p>
 
-> **Requires Android 7.0 (API 24) or newer.** Download `Dhwani-v2.2.apk`, tap it to open, and choose **Install** (allow installation from your browser or file manager if prompted). This is a debug-signed release compatible with `v1.1` / `v1.2` / `v2.0` / `v2.1` in-place upgrades so existing users keep their local library.
+> **Requires Android 7.0 (API 24) or newer.** Download `Dhwani-v2.2.1.apk`, tap it to open, and choose **Install** (allow installation from your browser or file manager if prompted). This APK uses the same debug signing certificate as v2.2, so it can update an existing v2.2 installation in place.
 
 **Dhwani** is a native Android music player built with **Jetpack Compose**, **AndroidX Media3 (ExoPlayer)**, and **Material 3**. Version **2.2** unlocks **320 kbps** streaming & downloads (with dynamic `StreamQuality` / Data Saver / metered-network resolution and `320 → 160 → 96` kbps fallback) and introduces the **Dhwani** brand and logo, building on **2.1**'s **Endless Unlimited Autoplay Queue**, **In-App GitHub Update Checker**, and **2.0**'s Dark Cinematic visual system with frosted glassmorphism, dual **Curved** and **Immersive** player modes, real-time audio visualizers, tap-to-slide synchronized lyrics, live global/regional charts, lyric search, shareable story cards, granular storage tools, and playlist backup/import.
 
@@ -34,6 +34,7 @@
 ## ✨ Key Features
 
 ### 🎨 Dark Cinematic UI & Players
+* **Vinyl Library**: Swipe through the Playlist Shelf or open the Playlist Wall. In playlists and Liked Songs, open **Records** to browse album covers, pull a record from its spine, and watch it spin during playback.
 * **Obsidian Dark Palette & Frosted Glassmorphism**: High-contrast dark surfaces, dynamic album-art ambient glow, floating glassmorphic navigation & mini-player, and an **Arc Mosaic Discovery** showcase (`DiscoverOnboardingScreen`).
 * **Curved & Immersive Player Modes**:
   * **Curved Mode**: Squircle artwork, radial progress arc, glowing neon control pod, and quick-switch lyrics badge.
@@ -59,7 +60,7 @@
 ## 📱 Installing the APK on Your Phone
 
 ### Method 1: Direct APK Download (Recommended)
-1. Download [`Dhwani-v2.2.apk`](https://github.com/ALternate-cloud/Dhwani/releases/download/v2.2/Dhwani-v2.2.apk) on your Android device.
+1. Download [`Dhwani-v2.2.1.apk`](https://github.com/ALternate-cloud/Dhwani/releases/download/v2.2.1/Dhwani-v2.2.1.apk) on your Android device.
 2. Open the downloaded file and tap **Install** (enable *"Allow from this source"* if prompted).
 3. Launch **Dhwani** and enjoy!
 
@@ -142,7 +143,7 @@ Configure the SDK via Android Studio, `ANDROID_HOME`, or an untracked `local.pro
 ./gradlew assembleDebug
 ```
 
-The output APK is `app/build/outputs/apk/debug/app-debug.apk`. Android 7.0 (API 24) or newer is supported. Version **2.1** uses Android `versionCode 7`.
+The output APK is `app/build/outputs/apk/debug/app-debug.apk`. Android 7.0 (API 24) or newer is supported. Version **2.2.1** uses Android `versionCode 9`.
 
 ---
 

@@ -48,6 +48,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -96,6 +97,7 @@ fun PlaylistDetailView(
     onSaveExportUri: (Uri, String, (Boolean) -> Unit) -> Unit = { _, _, _ -> },
     onShareExportFile: (filename: String, mimeType: String, content: String) -> Unit = { _, _, _ -> },
     hideExplicit: Boolean = false,
+    onTogglePlayback: (() -> Unit)? = null,
 ) {
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
@@ -107,6 +109,7 @@ fun PlaylistDetailView(
     var songMenuIndex by remember { mutableStateOf<Int?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var trackSort by remember { mutableStateOf(PlaylistTrackSort.CUSTOM) }
+    var showRecords by rememberSaveable(playlist.id) { mutableStateOf(false) }
     var pendingExportText by remember { mutableStateOf<String?>(null) }
     var exportStatusMessage by remember { mutableStateOf<String?>(null) }
 
@@ -318,6 +321,7 @@ fun PlaylistDetailView(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Button(
                                 onClick = { onPlayQueue(visibleSongs, 0) },
+                                enabled = visibleSongs.isNotEmpty(),
                                 colors = ButtonDefaults.buttonColors(containerColor = SpotifyGreen),
                                 shape = CircleShape,
                                 modifier = Modifier.height(48.dp)
@@ -351,6 +355,12 @@ fun PlaylistDetailView(
                             }
                         }
                     }
+                }
+            }
+
+            if (playlist.songs.isNotEmpty()) {
+                item {
+                    RecordViewSwitch(showRecords = showRecords, onChange = { showRecords = it })
                 }
             }
 
@@ -445,7 +455,22 @@ fun PlaylistDetailView(
                 }
             } else if (visibleSongs.isEmpty()) {
                 item {
-                    EmptyLibraryMessage(text = "No tracks match \"$searchQuery\"")
+                    EmptyLibraryMessage(
+                        text = if (searchQuery.isBlank()) "No tracks to show" else "No tracks match \"$searchQuery\""
+                    )
+                }
+            } else if (showRecords) {
+                item {
+                    RecordCabinet(
+                        songs = visibleSongs,
+                        currentSongId = playbackState.currentSong?.id,
+                        favorites = favorites,
+                        onPlay = { index -> onPlayQueue(visibleSongs, index) },
+                        onFavorite = onFavoriteClick,
+                        onMore = { songMenuIndex = it },
+                        isPlaying = playbackState.isPlaying,
+                        onTogglePlayback = onTogglePlayback
+                    )
                 }
             } else {
                 itemsIndexed(visibleSongs, key = { _, song -> song.id }) { index, song ->
