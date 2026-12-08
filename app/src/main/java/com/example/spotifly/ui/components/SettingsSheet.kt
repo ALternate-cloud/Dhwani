@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AllInclusive
+import androidx.compose.material.icons.filled.Animation
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CleaningServices
@@ -87,6 +88,8 @@ fun SettingsSheet(
     onThemeModeSelected: (ThemeMode) -> Unit = {},
     hideExplicit: Boolean = false,
     onHideExplicitChanged: (Boolean) -> Unit = {},
+    reduceMotion: Boolean = false,
+    onReduceMotionChanged: (Boolean) -> Unit = {},
     streamQuality: StreamQuality = StreamQuality.AUTO,
     onStreamQualitySelected: (StreamQuality) -> Unit = {},
     dataSaver: Boolean = false,
@@ -276,6 +279,16 @@ fun SettingsSheet(
             subtitle = "Filter explicit tracks out of the library and search",
             checked = hideExplicit,
             onCheckedChange = onHideExplicitChanged
+        )
+
+        Spacer(modifier = Modifier.height(18.dp))
+
+        SettingsToggleRow(
+            icon = Icons.Default.Animation,
+            title = "Reduce motion",
+            subtitle = "Use short fades (<=150ms) and disable breathing animations",
+            checked = reduceMotion,
+            onCheckedChange = onReduceMotionChanged
         )
 
         Spacer(modifier = Modifier.height(18.dp))

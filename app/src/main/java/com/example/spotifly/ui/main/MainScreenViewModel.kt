@@ -141,6 +141,8 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
         .map { name -> AccentThemes.find { it.name == name } ?: AccentThemes.first() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, userPreferences.accent)
 
+    val reduceMotion: StateFlow<Boolean> = userPreferences.reduceMotion
+
     private val _localSongs = MutableStateFlow<List<Song>>(emptyList())
     val localSongs: StateFlow<List<Song>> = _localSongs.asStateFlow()
 
@@ -406,7 +408,10 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun toggleFavorite(song: Song) {
-        musicController.toggleFavorite(song)
+        val existing = favoriteSongs.value.firstOrNull {
+            com.example.spotifly.data.catalog.TrackMatching.isSameSong(it, song)
+        }
+        musicController.toggleFavorite(existing ?: song)
     }
 
     fun addToQueue(song: Song) {
@@ -702,6 +707,10 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     // Appearance & data management
     fun setAccent(name: String) {
         userPreferences.setAccent(name)
+    }
+
+    fun setReduceMotion(enabled: Boolean) {
+        userPreferences.setReduceMotion(enabled)
     }
 
     fun clearRecentlyPlayed() {

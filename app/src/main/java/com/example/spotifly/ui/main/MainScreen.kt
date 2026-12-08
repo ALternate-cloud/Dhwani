@@ -6,6 +6,11 @@ import android.content.ContextWrapper
 import com.example.spotifly.ui.components.CloudAccountSection
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
@@ -56,10 +61,14 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.spotifly.BuildConfig
+import com.example.spotifly.data.catalog.TrackMatching
 import com.example.spotifly.data.deeplink.DeepLinkTarget
 import com.example.spotifly.data.online.ChartFeed
+import com.example.spotifly.data.online.OnlineMusicService
 import com.example.spotifly.model.DownloadStatus
 import com.example.spotifly.model.Song
+import com.example.spotifly.theme.DefaultAccentTheme
+import com.example.spotifly.theme.LocalReduceMotion
 import com.example.spotifly.theme.SpotifyBackground
 import com.example.spotifly.theme.SpotifyDarkGray
 import com.example.spotifly.theme.SpotifyTextSecondary
@@ -69,6 +78,7 @@ import com.example.spotifly.ui.artist.ArtistDetailScreen
 import com.example.spotifly.ui.components.AddToPlaylistModal
 import com.example.spotifly.ui.components.ChartDetailSheet
 import com.example.spotifly.ui.components.FullPlayerModal
+import com.example.spotifly.ui.components.LiveArtPalette
 import com.example.spotifly.ui.components.MiniPlayer
 import com.example.spotifly.ui.components.QueueBottomSheet
 import com.example.spotifly.ui.components.SettingsSheet
@@ -76,6 +86,8 @@ import com.example.spotifly.ui.components.ShareCardModal
 import com.example.spotifly.ui.components.ShareUtils
 import com.example.spotifly.ui.components.TrackOptionsBottomSheet
 import com.example.spotifly.ui.components.UpdateAvailableDialog
+import com.example.spotifly.ui.components.extractLiveArtPalette
+import com.example.spotifly.ui.explore.ExploreScreen
 import com.example.spotifly.ui.home.HomeScreen
 import com.example.spotifly.ui.library.LibraryScreen
 import com.example.spotifly.ui.podcast.PodcastsScreen
@@ -101,7 +113,8 @@ private enum class DetailRoute {
     STORAGE_DASHBOARD,
     PODCASTS,
     ABOUT,
-    DISCOVER
+    DISCOVER,
+    EXPLORE
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -155,6 +168,7 @@ fun MainScreen(
     val pinnedPlaylistIds by viewModel.pinnedPlaylistIds.collectAsStateWithLifecycle()
     val libraryLayout by viewModel.libraryLayout.collectAsStateWithLifecycle()
     val hideExplicit by viewModel.hideExplicit.collectAsStateWithLifecycle()
+    val reduceMotion by viewModel.reduceMotion.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val streamQuality by viewModel.streamQuality.collectAsStateWithLifecycle()
     val dataSaver by viewModel.dataSaver.collectAsStateWithLifecycle()
@@ -177,6 +191,17 @@ fun MainScreen(
     val coroutineScope = rememberCoroutineScope()
     val settingsSheetState = rememberModalBottomSheetState()
     val snackbarHostState = remember { SnackbarHostState() }
+
+    // Live palette from currently playing song's album art (Electric Blue fallback)
+    var livePalette by remember { mutableStateOf<LiveArtPalette?>(null) }
+    LaunchedEffect(playbackState.currentSong?.artworkUrl, playbackState.currentSong?.id) {
+        livePalette = extractLiveArtPalette(
+            context = context,
+            model = playbackState.currentSong?.artworkUrl,
+            fallbackAccent = DefaultAccentTheme.primary,
+            fallbackBright = DefaultAccentTheme.bright
+        )
+    }
 
     // Surface stream failures as a snackbar instead of failing silently
     LaunchedEffect(playbackState.playbackError) {
@@ -465,12 +490,29 @@ fun MainScreen(
                     )
                 }
 
+                detailRoute == DetailRoute.EXPLORE -> {
+                    ExploreScreen(
+                        playbackState = playbackState,
+                        recentlyPlayed = recentlyPlayed,
+                        trendingPool = OnlineMusicService.trendingHits,
+                        accentColor = livePalette?.accent ?: DefaultAccentTheme.primary,
+                        accentBright = livePalette?.accentBright ?: DefaultAccentTheme.bright,
+                        onPlayInPlace = { songs, index -> viewModel.playQueue(songs, index) },
+                        onOpenPlayer = { songs, index ->
+                            viewModel.playQueue(songs, index)
+                            isFullPlayerVisible = true
+                        },
+                        onBack = { detailRoute = DetailRoute.NONE }
+                    )
+                }
+
                 else -> {
                     when (currentTab) {
                         MainTab.HOME -> {
                             HomeScreen(
                                 playbackState = playbackState,
                                 favorites = favorites,
+                                favoriteSongs = favoriteSongs,
                                 recentlyPlayed = recentlyPlayed,
                                 topArtists = stats.topArtists,
                                 playlists = playlists,
@@ -493,7 +535,8 @@ fun MainScreen(
                                 onRefreshCharts = { viewModel.refreshCharts(forceRefresh = true) },
                                 onOpenStats = { detailRoute = DetailRoute.STATS },
                                 onOpenAudioSettings = { detailRoute = DetailRoute.AUDIO_SETTINGS },
-                                onOpenDiscover = { detailRoute = DetailRoute.DISCOVER }
+                                onOpenDiscover = { detailRoute = DetailRoute.DISCOVER },
+                                onOpenExplore = { detailRoute = DetailRoute.EXPLORE }
                             )
                         }
 
@@ -502,6 +545,7 @@ fun MainScreen(
                                 playbackState = playbackState,
                                 favorites = favorites,
                                 localSongs = localSongs,
+                                favoriteSongs = favoriteSongs,
                                 recentSearches = recentSearches,
                                 downloadStatus = downloadStatus,
                                 playlists = playlists,
@@ -512,6 +556,7 @@ fun MainScreen(
                                 onOpenAlbum = { viewModel.openAlbum(it) },
                                 onOpenArtist = { viewModel.openArtist(it) },
                                 onOpenPodcasts = { detailRoute = DetailRoute.PODCASTS },
+                                onOpenExplore = { detailRoute = DetailRoute.EXPLORE },
                                 onAddSearchQuery = { viewModel.addSearchQuery(it) },
                                 onRemoveSearchQuery = { viewModel.removeSearchQuery(it) },
                                 onClearSearchHistory = { viewModel.clearSearchHistory() },
@@ -624,24 +669,43 @@ fun MainScreen(
             }
 
             // Floating MiniPlayer above Navigation Bar
-            if (playbackState.currentSong != null && detailRoute != DetailRoute.DISCOVER) {
+            val currentSong = playbackState.currentSong
+            if (currentSong != null && detailRoute != DetailRoute.DISCOVER) {
                 MiniPlayer(
                     playbackState = playbackState,
-                    isFavorite = favorites.contains(playbackState.currentSong?.id),
+                    isFavorite = TrackMatching.isSongFavorited(currentSong, favorites, favoriteSongs),
                     onPlayPauseClick = { viewModel.togglePlayPause() },
-                    onFavoriteClick = { playbackState.currentSong?.let { viewModel.toggleFavorite(it) } },
+                    onFavoriteClick = { viewModel.toggleFavorite(currentSong) },
                     onClick = { isFullPlayerVisible = true },
+                    liveAccent = livePalette?.accent ?: DefaultAccentTheme.primary,
+                    liveBright = livePalette?.accentBright ?: DefaultAccentTheme.bright,
+                    liveDeck = livePalette?.deckSurface ?: Color(0xFF101420),
                     modifier = Modifier.align(Alignment.BottomCenter)
                 )
             }
         }
     }
 
-    // Full Screen Player Modal
+    // Full Screen Player Modal (400ms ease-out morph open, 350ms close; <=150ms fade when Reduce Motion)
+    val reduceMotionActive = LocalReduceMotion.current
     AnimatedVisibility(
         visible = isFullPlayerVisible,
-        enter = slideInVertically(initialOffsetY = { it }),
-        exit = slideOutVertically(targetOffsetY = { it })
+        enter = if (reduceMotionActive) {
+            fadeIn(tween(120))
+        } else {
+            slideInVertically(
+                initialOffsetY = { it },
+                animationSpec = tween(durationMillis = 400, easing = LinearOutSlowInEasing)
+            ) + fadeIn(tween(240))
+        },
+        exit = if (reduceMotionActive) {
+            fadeOut(tween(120))
+        } else {
+            slideOutVertically(
+                targetOffsetY = { it },
+                animationSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing)
+            ) + fadeOut(tween(220))
+        }
     ) {
         val currentSong = playbackState.currentSong
         val isCurrentDownloaded = currentSong?.let {
@@ -654,7 +718,7 @@ fun MainScreen(
 
         FullPlayerModal(
             playbackState = playbackState,
-            isFavorite = favorites.contains(currentSong?.id),
+            isFavorite = currentSong?.let { TrackMatching.isSongFavorited(it, favorites, favoriteSongs) } ?: false,
             isDownloaded = isCurrentDownloaded,
             isDownloading = isCurrentDownloading,
             downloadProgressPercent = currentDownloadProgress,
@@ -686,6 +750,7 @@ fun MainScreen(
             onStartSleepTimer = { viewModel.startSleepTimer(it) },
             onStartSleepTimerAtEndOfTrack = { viewModel.startSleepTimerAtEndOfTrack() },
             onCancelSleepTimer = { viewModel.cancelSleepTimer() },
+            onSelectQueueIndex = { idx -> viewModel.playQueue(playbackState.queue, idx) },
             onOpenQueue = { isQueueVisible = true }
         )
     }
@@ -756,12 +821,13 @@ fun MainScreen(
         )
     }
 
-    // Settings Bottom Sheet
+    // Settings Bottom Sheet (single drag handle inside SettingsSheet; suppress ModalBottomSheet default)
     if (isSettingsVisible) {
         ModalBottomSheet(
             onDismissRequest = { isSettingsVisible = false },
             sheetState = settingsSheetState,
-            containerColor = SpotifyDarkGray
+            containerColor = SpotifyDarkGray,
+            dragHandle = null
         ) {
             SettingsSheet(
                 accountSection = {
@@ -814,6 +880,8 @@ fun MainScreen(
                 onThemeModeSelected = { viewModel.setThemeMode(it) },
                 hideExplicit = hideExplicit,
                 onHideExplicitChanged = { viewModel.setHideExplicit(it) },
+                reduceMotion = reduceMotion,
+                onReduceMotionChanged = { viewModel.setReduceMotion(it) },
                 streamQuality = streamQuality,
                 onStreamQualitySelected = { viewModel.setStreamQuality(it) },
                 dataSaver = dataSaver,
@@ -836,7 +904,7 @@ fun MainScreen(
 
     // Track Options Bottom Sheet
     selectedTrackForOptions?.let { track ->
-        val isFav = favorites.contains(track.id)
+        val isFav = TrackMatching.isSongFavorited(track, favorites, favoriteSongs)
         val isDown = downloadStatus[track.id] == DownloadStatus.DOWNLOADED || track.isDownloaded
         val isDownloading = downloadStatus[track.id] == DownloadStatus.DOWNLOADING
         val progressPercent = downloadProgress[track.id]

@@ -551,7 +551,7 @@ fun LibraryScreen(
                     )
                 } else {
                     LazyColumn(
-                        contentPadding = PaddingValues(bottom = 120.dp),
+                        contentPadding = PaddingValues(bottom = 148.dp),
                         modifier = Modifier.fillMaxSize()
                     ) {
                         item { TrackCountLabel("${likedSongs.size} favorite songs") }
@@ -634,7 +634,7 @@ fun LibraryScreen(
                     }
                 } else {
                     LazyColumn(
-                        contentPadding = PaddingValues(bottom = 120.dp),
+                        contentPadding = PaddingValues(bottom = 148.dp),
                         modifier = Modifier.fillMaxSize()
                     ) {
                         item {
@@ -745,7 +745,7 @@ fun LibraryScreen(
                 } else {
                     val deviceSongs = LibrarySorting.songs(visibleSongs(localSongs), librarySort)
                     LazyColumn(
-                        contentPadding = PaddingValues(bottom = 120.dp),
+                        contentPadding = PaddingValues(bottom = 148.dp),
                         modifier = Modifier.fillMaxSize()
                     ) {
                         item { TrackCountLabel("${deviceSongs.size} tracks on device") }
@@ -924,7 +924,7 @@ private fun PlaylistsTab(
     if (layout == LibraryLayout.GRID) {
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 140.dp),
-            contentPadding = PaddingValues(bottom = 120.dp),
+            contentPadding = PaddingValues(bottom = 148.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxSize()
@@ -965,7 +965,7 @@ private fun PlaylistsTab(
     }
 
     LazyColumn(
-        contentPadding = PaddingValues(bottom = 120.dp),
+        contentPadding = PaddingValues(bottom = 148.dp),
         modifier = Modifier.fillMaxSize()
     ) {
         if (searchQuery.isBlank() || likedCollection != null) {
@@ -1325,7 +1325,7 @@ private fun AlbumsTab(
     if (layout == LibraryLayout.GRID) {
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
-            contentPadding = PaddingValues(bottom = 120.dp),
+            contentPadding = PaddingValues(bottom = 148.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxSize()
@@ -1351,7 +1351,7 @@ private fun AlbumsTab(
     }
 
     LazyColumn(
-        contentPadding = PaddingValues(bottom = 120.dp),
+        contentPadding = PaddingValues(bottom = 148.dp),
         modifier = Modifier.fillMaxSize()
     ) {
         sections.forEach { (label, items) ->
@@ -1417,7 +1417,7 @@ private fun ArtistsTab(
     if (layout == LibraryLayout.GRID) {
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
-            contentPadding = PaddingValues(bottom = 120.dp),
+            contentPadding = PaddingValues(bottom = 148.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxSize()
@@ -1441,7 +1441,7 @@ private fun ArtistsTab(
     }
 
     LazyColumn(
-        contentPadding = PaddingValues(bottom = 120.dp),
+        contentPadding = PaddingValues(bottom = 148.dp),
         modifier = Modifier.fillMaxSize()
     ) {
         sections.forEach { (label, items) ->

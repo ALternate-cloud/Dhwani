@@ -21,12 +21,29 @@ import androidx.compose.ui.unit.dp
  */
 object Glassmorphism {
 
-    /** Default frosted smoky dark glass gradient */
+    /** Default frosted smoky dark glass gradient (12-18% white over near-black) */
     val darkGlassBrush = Brush.verticalGradient(
         colors = listOf(
-            Color(0xD0181824),
-            Color(0xB812121A),
-            Color(0xC80C0C12)
+            Color(0xE8161622),
+            Color(0xDC101018),
+            Color(0xEA0B0B11)
+        )
+    )
+
+    /** High-opacity mini-player / floating dock glass brush so background text never bleeds through */
+    val miniPlayerGlassBrush = Brush.verticalGradient(
+        colors = listOf(
+            Color(0xF6181824),
+            Color(0xF811111A),
+            Color(0xFA0C0C12)
+        )
+    )
+
+    /** Liquid Glass card surface (12-18% white tint) */
+    val liquidGlassSurface = Brush.verticalGradient(
+        colors = listOf(
+            Color(0x2EFFFFFF),
+            Color(0x1FFFFFFF)
         )
     )
 

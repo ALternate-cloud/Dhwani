@@ -259,4 +259,25 @@ object TrackMatching {
         val union = tokens1.union(tokens2).size
         return if (union > 0) intersection.toFloat() / union.toFloat() else 0f
     }
+
+    /** True when two Song records represent the same track across different sources/IDs. */
+    fun isSameSong(a: Song, b: Song): Boolean {
+        if (a.id == b.id) return true
+        val tA = normalizeTitle(a.title)
+        val tB = normalizeTitle(b.title)
+        if (tA.isBlank() || tA != tB) return false
+        val arA = normalizeArtist(a.artist)
+        val arB = normalizeArtist(b.artist)
+        return arA.isBlank() || arB.isBlank() || arA == arB
+    }
+
+    /** Consistent like-state check across IDs and cross-source duplicates. */
+    fun isSongFavorited(
+        song: Song,
+        favoriteIds: Set<String>,
+        favoriteSongs: List<Song> = emptyList()
+    ): Boolean {
+        if (favoriteIds.contains(song.id)) return true
+        return favoriteSongs.any { isSameSong(it, song) }
+    }
 }

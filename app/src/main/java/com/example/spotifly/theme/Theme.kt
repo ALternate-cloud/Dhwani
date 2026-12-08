@@ -48,14 +48,18 @@ fun spotiflyColorScheme(accent: AccentTheme, palette: SpotiflyPalette) =
 
 @Composable
 fun SpotiflyTheme(
-    accent: AccentTheme = AccentThemes.first(),
+    accent: AccentTheme = DefaultAccentTheme,
     darkTheme: Boolean = true,
+    reduceMotion: Boolean = false,
+    lowPowerMode: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val palette = if (darkTheme) DarkPalette else LightPalette
     CompositionLocalProvider(
         LocalAccentTheme provides accent,
-        LocalSpotiflyPalette provides palette
+        LocalSpotiflyPalette provides palette,
+        LocalReduceMotion provides reduceMotion,
+        LocalLowPowerMode provides lowPowerMode
     ) {
         MaterialTheme(
             colorScheme = spotiflyColorScheme(accent, palette),

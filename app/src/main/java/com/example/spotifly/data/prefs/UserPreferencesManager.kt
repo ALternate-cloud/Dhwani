@@ -48,14 +48,13 @@ class UserPreferencesManager private constructor(context: Context) {
     // ---- Simple settings ----
 
     private val _accentName = MutableStateFlow(
-        prefs.getString(KEY_ACCENT_V2, null)
-            ?: prefs.getString(KEY_ACCENT, AccentThemes.first().name)
-            ?: AccentThemes.first().name
+        prefs.getString(KEY_ACCENT_V3, null)
+            ?: com.example.spotifly.theme.DefaultAccentTheme.name
     )
     val accentName: StateFlow<String> = _accentName.asStateFlow()
 
     val accent: AccentTheme
-        get() = AccentThemes.find { it.name == _accentName.value } ?: AccentThemes.first()
+        get() = AccentThemes.find { it.name == _accentName.value } ?: com.example.spotifly.theme.DefaultAccentTheme
 
     private val _hasSeenOnboarding = MutableStateFlow(prefs.getBoolean(KEY_ONBOARDING, false))
     val hasSeenOnboarding: StateFlow<Boolean> = _hasSeenOnboarding.asStateFlow()
@@ -85,6 +84,7 @@ class UserPreferencesManager private constructor(context: Context) {
         prefs.edit {
             putString(KEY_ACCENT, name)
             putString(KEY_ACCENT_V2, name)
+            putString(KEY_ACCENT_V3, name)
         }
     }
 
@@ -134,6 +134,9 @@ class UserPreferencesManager private constructor(context: Context) {
     private val _offlineMode = MutableStateFlow(prefs.getBoolean(KEY_OFFLINE_MODE, false))
     val offlineMode: StateFlow<Boolean> = _offlineMode.asStateFlow()
 
+    private val _reduceMotion = MutableStateFlow(prefs.getBoolean(KEY_REDUCE_MOTION, false))
+    val reduceMotion: StateFlow<Boolean> = _reduceMotion.asStateFlow()
+
     /** Playlists the user pinned to the top of the library, in pin order. */
     private val _pinnedPlaylistIds = MutableStateFlow(readStringList(KEY_PINNED_PLAYLISTS))
     val pinnedPlaylistIds: StateFlow<List<String>> = _pinnedPlaylistIds.asStateFlow()
@@ -168,6 +171,11 @@ class UserPreferencesManager private constructor(context: Context) {
     fun setOfflineMode(enabled: Boolean) {
         _offlineMode.value = enabled
         prefs.edit { putBoolean(KEY_OFFLINE_MODE, enabled) }
+    }
+
+    fun setReduceMotion(enabled: Boolean) {
+        _reduceMotion.value = enabled
+        prefs.edit { putBoolean(KEY_REDUCE_MOTION, enabled) }
     }
 
     fun togglePinnedPlaylist(playlistId: String) {
@@ -348,6 +356,8 @@ class UserPreferencesManager private constructor(context: Context) {
         private const val PREFS_NAME = "spotifly_user_prefs"
         private const val KEY_ACCENT = "accent_name"
         private const val KEY_ACCENT_V2 = "accent_name_v2"
+        private const val KEY_ACCENT_V3 = "accent_name_v3"
+        private const val KEY_REDUCE_MOTION = "reduce_motion"
         private const val KEY_ONBOARDING = "has_seen_onboarding"
         private const val KEY_AUTOPLAY = "autoplay_enabled"
         private const val KEY_SPEED = "playback_speed"

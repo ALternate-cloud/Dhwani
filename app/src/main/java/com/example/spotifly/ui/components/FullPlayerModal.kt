@@ -1,8 +1,11 @@
 package com.example.spotifly.ui.components
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -14,13 +17,18 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlin.math.abs
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -77,7 +85,9 @@ import com.example.spotifly.model.PlaybackState
 import com.example.spotifly.model.RepeatMode
 import com.example.spotifly.model.StreamQuality
 import com.example.spotifly.theme.DarkPalette
+import com.example.spotifly.theme.DefaultAccentTheme
 import com.example.spotifly.theme.Glassmorphism
+import com.example.spotifly.theme.LocalReduceMotion
 import com.example.spotifly.theme.LocalSpotiflyPalette
 import com.example.spotifly.theme.SpotifyCard
 import com.example.spotifly.theme.SpotifyDarkGray
@@ -135,11 +145,13 @@ fun FullPlayerModal(
     onStartSleepTimer: (Int) -> Unit = {},
     onStartSleepTimerAtEndOfTrack: () -> Unit = {},
     onCancelSleepTimer: () -> Unit = {},
+    onSelectQueueIndex: (Int) -> Unit = {},
     onOpenQueue: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val song = playbackState.currentSong ?: return
     val context = LocalContext.current
+    val reduceMotion = LocalReduceMotion.current
 
     var showLyrics by remember { mutableStateOf(false) }
     var showMoreSheet by remember { mutableStateOf(false) }
@@ -148,182 +160,206 @@ fun FullPlayerModal(
     var showShareModal by remember { mutableStateOf(false) }
     var playerMode by remember { mutableStateOf(NowPlayingMode.CURVED) }
 
-    // Ambient artwork color extraction
-    var ambientColor by remember { mutableStateOf<Color?>(null) }
+    // Live palette extraction from album art (600ms crossfade, Electric Blue fallback)
+    var livePalette by remember { mutableStateOf<LiveArtPalette?>(null) }
     LaunchedEffect(song.artworkUrl, song.id) {
-        ambientColor = extractAmbientColor(context, song.artworkUrl)
+        livePalette = extractLiveArtPalette(
+            context = context,
+            model = song.artworkUrl,
+            fallbackAccent = DefaultAccentTheme.primary,
+            fallbackBright = DefaultAccentTheme.bright
+        )
     }
-    val animatedAmbient by animateColorAsState(
-        targetValue = ambientColor ?: Color(0xFF2E0711),
-        animationSpec = tween(durationMillis = 600),
-        label = "ambientColor"
+    val paletteAnimMs = if (reduceMotion) 120 else 500
+    val animatedDominant by animateColorAsState(
+        targetValue = livePalette?.dominant ?: Color(0xFF101828),
+        animationSpec = tween(durationMillis = paletteAnimMs),
+        label = "liveDominant"
+    )
+    val animatedDeckColor by animateColorAsState(
+        targetValue = livePalette?.deckSurface ?: Color(0xFF131D30),
+        animationSpec = tween(durationMillis = paletteAnimMs),
+        label = "liveDeck"
+    )
+    val animatedAccent by animateColorAsState(
+        targetValue = livePalette?.accent ?: DefaultAccentTheme.primary,
+        animationSpec = tween(durationMillis = paletteAnimMs),
+        label = "liveAccent"
+    )
+    val animatedBright by animateColorAsState(
+        targetValue = livePalette?.accentBright ?: DefaultAccentTheme.bright,
+        animationSpec = tween(durationMillis = paletteAnimMs),
+        label = "liveBright"
     )
 
-    val accent = SpotifyGreen
+    val accent = if (playerMode == NowPlayingMode.CURVED) animatedAccent else SpotifyGreen
+    val accentBright = if (playerMode == NowPlayingMode.CURVED) animatedBright else SpotifyGreenBright
 
-    // 100% Opaque Root Container with Dark Black / Burgundy Palette
+    // Deck rise entrance animation (400ms ease-out)
+    var deckEntered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { deckEntered = true }
+    val deckRiseFraction by animateFloatAsState(
+        targetValue = if (deckEntered) 0f else 1f,
+        animationSpec = tween(
+            durationMillis = if (reduceMotion) 120 else 400,
+            easing = LinearOutSlowInEasing
+        ),
+        label = "deckRise"
+    )
+
+    val prevSong = remember(playbackState.queue, playbackState.currentIndex) {
+        playbackState.queue.getOrNull(playbackState.currentIndex - 1)
+    }
+    val nextSong = remember(playbackState.queue, playbackState.currentIndex) {
+        playbackState.queue.getOrNull(playbackState.currentIndex + 1)
+    }
+
+    // 100% Opaque Root Container tinted with animatedDeckColor in Curved mode so no black ever shows at edges
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF08080B))
+            .background(if (playerMode == NowPlayingMode.CURVED) animatedDeckColor else Color(0xFF0A0A0E))
     ) {
-        // Atmospheric blurred album backdrop
-        if (!song.artworkUrl.isNullOrEmpty()) {
-            AsyncImage(
-                model = song.artworkUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
+        if (playerMode == NowPlayingMode.IMMERSIVE) {
+            // Atmospheric blurred album backdrop (Immersive mode untouched)
+            if (!song.artworkUrl.isNullOrEmpty()) {
+                AsyncImage(
+                    model = song.artworkUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .blur(55.dp)
+                        .alpha(0.26f)
+                )
+            }
+
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .blur(55.dp)
-                    .alpha(0.26f)
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(
+                                accent.copy(alpha = 0.40f),
+                                Color(0x181014),
+                                Color.Transparent
+                            ),
+                            center = Offset(220f, 320f),
+                            radius = 850f
+                        )
+                    )
+            )
+
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xD908080B),
+                                Color(0x7008080B),
+                                Color(0xFA08080B)
+                            )
+                        )
+                    )
             )
         }
 
-        // Atmospheric Theme Accent Lighting Overlay
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            accent.copy(alpha = 0.40f),
-                            Color(0x181014),
-                            Color.Transparent
-                        ),
-                        center = Offset(220f, 320f),
-                        radius = 850f
-                    )
-                )
-        )
-
-        // Dark Vignette Gradients
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0xD908080B),
-                            Color(0x7008080B),
-                            Color(0xFA08080B)
-                        )
-                    )
-                )
-        )
-
         CompositionLocalProvider(LocalSpotiflyPalette provides DarkPalette) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 20.dp)
-            ) {
-                Spacer(modifier = Modifier.height(28.dp))
-
-                // Top Header Bar: [ ✕ ] -------- [ Curved | Immersive ] -------- [ ⋮ ]
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+            if (playerMode == NowPlayingMode.IMMERSIVE) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 20.dp)
                 ) {
-                    // Circular frosted glass dismiss button (matching reference photo)
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .shadow(8.dp, CircleShape, ambientColor = Color.Black)
-                            .clip(CircleShape)
-                            .background(Glassmorphism.darkGlassBrush)
-                            .border(1.dp, Glassmorphism.specularBorderBrush, CircleShape)
-                            .clickable(onClick = onDismiss),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = "Collapse",
-                            tint = SpotifyWhite,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
+                    Spacer(modifier = Modifier.height(28.dp))
 
-                    // Player Mode Switcher: Frosted Glass Capsule [ Curved | Immersive ]
-                    Box(
-                        modifier = Modifier
-                            .shadow(12.dp, RoundedCornerShape(20.dp), ambientColor = Color.Black)
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(Glassmorphism.darkGlassBrush)
-                            .border(1.dp, Glassmorphism.specularBorderBrush, RoundedCornerShape(20.dp))
-                            .padding(3.dp)
+                    // Top Header Bar: [ ✕ ] -------- [ Curved | Immersive ] -------- [ ⋮ ]
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .shadow(8.dp, CircleShape, ambientColor = Color.Black)
+                                .clip(CircleShape)
+                                .background(Glassmorphism.darkGlassBrush)
+                                .border(1.dp, Glassmorphism.specularBorderBrush, CircleShape)
+                                .clickable(onClick = onDismiss),
+                            contentAlignment = Alignment.Center
                         ) {
-                            val isCurvedActive = playerMode == NowPlayingMode.CURVED
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(if (isCurvedActive) Glassmorphism.accentGlassBrush(accent) else Glassmorphism.transparentBrush)
-                                    .border(
-                                        1.dp,
-                                        if (isCurvedActive) Glassmorphism.accentGlassBorderBrush(accent) else Glassmorphism.transparentBrush,
-                                        RoundedCornerShape(16.dp)
-                                    )
-                                    .clickable { playerMode = NowPlayingMode.CURVED }
-                                    .padding(horizontal = 12.dp, vertical = 5.dp)
-                            ) {
-                                Text(
-                                    text = "Curved",
-                                    color = if (isCurvedActive) SpotifyGreenBright else Color(0xBBFFFFFF),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Collapse",
+                                tint = SpotifyWhite,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
 
-                            val isImmersiveActive = playerMode == NowPlayingMode.IMMERSIVE
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(if (isImmersiveActive) Glassmorphism.accentGlassBrush(accent) else Glassmorphism.transparentBrush)
-                                    .border(
-                                        1.dp,
-                                        if (isImmersiveActive) Glassmorphism.accentGlassBorderBrush(accent) else Glassmorphism.transparentBrush,
-                                        RoundedCornerShape(16.dp)
+                        Box(
+                            modifier = Modifier
+                                .shadow(12.dp, RoundedCornerShape(20.dp), ambientColor = Color.Black)
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(Glassmorphism.darkGlassBrush)
+                                .border(1.dp, Glassmorphism.specularBorderBrush, RoundedCornerShape(20.dp))
+                                .padding(3.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(Glassmorphism.transparentBrush)
+                                        .clickable { playerMode = NowPlayingMode.CURVED }
+                                        .padding(horizontal = 12.dp, vertical = 5.dp)
+                                ) {
+                                    Text(
+                                        text = "Curved",
+                                        color = Color(0xBBFFFFFF),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
                                     )
-                                    .clickable { playerMode = NowPlayingMode.IMMERSIVE }
-                                    .padding(horizontal = 12.dp, vertical = 5.dp)
-                            ) {
-                                Text(
-                                    text = "Immersive",
-                                    color = if (isImmersiveActive) SpotifyGreenBright else Color(0xBBFFFFFF),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(Glassmorphism.accentGlassBrush(accent))
+                                        .border(1.dp, Glassmorphism.accentGlassBorderBrush(accent), RoundedCornerShape(16.dp))
+                                        .clickable { playerMode = NowPlayingMode.IMMERSIVE }
+                                        .padding(horizontal = 12.dp, vertical = 5.dp)
+                                ) {
+                                    Text(
+                                        text = "Immersive",
+                                        color = SpotifyGreenBright,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .shadow(8.dp, CircleShape, ambientColor = Color.Black)
+                                .clip(CircleShape)
+                                .background(Glassmorphism.darkGlassBrush)
+                                .border(1.dp, Glassmorphism.specularBorderBrush, CircleShape)
+                                .clickable { showMoreSheet = true },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.MoreVert,
+                                contentDescription = "More options",
+                                tint = SpotifyWhite,
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
                     }
 
-                    // Circular frosted glass more options button (matching reference photo)
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .shadow(8.dp, CircleShape, ambientColor = Color.Black)
-                            .clip(CircleShape)
-                            .background(Glassmorphism.darkGlassBrush)
-                            .border(1.dp, Glassmorphism.specularBorderBrush, CircleShape)
-                            .clickable { showMoreSheet = true },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.MoreVert,
-                            contentDescription = "More options",
-                            tint = SpotifyWhite,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
+                    Spacer(modifier = Modifier.height(14.dp))
 
-                Spacer(modifier = Modifier.height(14.dp))
-
-                if (playerMode == NowPlayingMode.IMMERSIVE) {
                     ImmersiveNowPlayingView(
                         song = song,
                         progress = playbackState.progress,
@@ -349,206 +385,275 @@ fun FullPlayerModal(
                             .weight(1f)
                             .fillMaxWidth()
                     )
-                } else {
-                    // Upper Section: Artwork / Dynamic Lyrics Slide Stage + Dual Badges + Track Information
-                    BoxWithConstraints(
+
+                    Spacer(modifier = Modifier.height(24.dp))
+                }
+            } else {
+                // CURVED MODE: Full-bleed top art melting into filled circular deck
+                // NOTE: no screen-wide swipe-to-skip here anymore (removed on request).
+                // It covered the whole Curved screen, changed songs when sliding on the
+                // cover, and raced the deck's curved queue dial for horizontal drags.
+                BoxWithConstraints(
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    val totalHeight = maxHeight
+                    val artHeight = totalHeight * 0.64f
+                    val deckHeight = totalHeight * 0.50f
+
+                    // 1. Full-bleed edge-to-edge album art / Lyrics + Dedicated Title/Artist Band (top ~64% overlapping deck edges)
+                    val bandBottomClearance = (totalHeight * 0.14f) + 8.dp
+                    Box(
                         modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                        contentAlignment = Alignment.Center
+                            .fillMaxWidth()
+                            .height(artHeight)
+                            .align(Alignment.TopCenter)
+                            .background(animatedDominant)
                     ) {
-                        val metadataReservedHeight = 112.dp
-                        val coverStageHeight = 180.dp
-                            .coerceAtMost((maxHeight - metadataReservedHeight).coerceAtLeast(136.dp))
-                        val lyricsStageHeight = (maxHeight - metadataReservedHeight)
-                            .coerceIn(coverStageHeight, 290.dp)
-                        val animatedStageHeight by animateDpAsState(
-                            targetValue = if (showLyrics) lyricsStageHeight else coverStageHeight,
-                            animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
-                            label = "curvedLyricsStageHeight"
-                        )
-
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            ArtworkLyricsSlideStage(
-                                showLyrics = showLyrics,
-                                lyrics = playbackState.lyrics,
-                                isLyricsLoading = playbackState.isLyricsLoading,
-                                currentPositionMs = playbackState.currentPositionMs,
-                                onSeekTo = onSeekTo,
-                                onCloseLyrics = { showLyrics = false },
-                                accentColor = accent,
+                        if (showLyrics) {
+                            Column(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(animatedStageHeight)
+                                    .fillMaxSize()
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colors = listOf(animatedDominant, animatedDeckColor)
+                                        )
+                                    )
+                                    .statusBarsPadding()
+                                    .padding(top = 60.dp, bottom = bandBottomClearance),
+                                horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                // Tappable Album Artwork Card with frosted glass cut-bevel rim and specular sheen
-                                Box(
+                                ArtworkLyricsSlideStage(
+                                    showLyrics = true,
+                                    lyrics = playbackState.lyrics,
+                                    isLyricsLoading = playbackState.isLyricsLoading,
+                                    currentPositionMs = playbackState.currentPositionMs,
+                                    onSeekTo = onSeekTo,
+                                    onCloseLyrics = { showLyrics = false },
+                                    accentColor = animatedAccent,
                                     modifier = Modifier
-                                        .size(175.dp)
-                                        .shadow(28.dp, RoundedCornerShape(24.dp), ambientColor = accent, spotColor = accent)
-                                        .clip(RoundedCornerShape(24.dp))
-                                        .background(Color(0xFF14141E))
-                                        .border(1.5.dp, Glassmorphism.specularBorderBrush, RoundedCornerShape(24.dp))
-                                        .border(6.dp, Color(0x18FFFFFF), RoundedCornerShape(24.dp))
-                                        .clickable { showLyrics = true },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (!song.artworkUrl.isNullOrEmpty()) {
-                                        AsyncImage(
-                                            model = song.artworkUrl,
-                                            contentDescription = "${song.title} album cover, tap for lyrics",
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier.fillMaxSize()
-                                        )
-                                    } else {
-                                        Icon(
-                                            imageVector = Icons.Default.MusicNote,
-                                            contentDescription = "${song.title} album cover, tap for lyrics",
-                                            tint = SpotifyTextSecondary,
-                                            modifier = Modifier.size(48.dp)
-                                        )
-                                    }
+                                        .weight(1f)
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp)
+                                ) {}
 
-                                    // Glass diagonal sheen overlay
+                                Spacer(modifier = Modifier.height(10.dp))
+
+                                // Dedicated Title + Artist band between lyrics area and deck curve
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 24.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text(
+                                        text = song.title,
+                                        color = Color.White,
+                                        fontSize = 21.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Spacer(modifier = Modifier.height(3.dp))
+                                    Text(
+                                        text = song.artist,
+                                        color = Color(0xB3FFFFFF),
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                        } else {
+                            Crossfade(
+                                targetState = song.artworkUrl,
+                                animationSpec = tween(durationMillis = paletteAnimMs),
+                                label = "curvedArtCrossfade",
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clickable { showLyrics = true }
+                            ) { artUrl ->
+                                if (!artUrl.isNullOrEmpty()) {
+                                    AsyncImage(
+                                        model = artUrl,
+                                        contentDescription = "${song.title} album cover, tap for lyrics",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
                                     Box(
                                         modifier = Modifier
                                             .fillMaxSize()
                                             .background(
-                                                Brush.linearGradient(
-                                                    colors = listOf(
-                                                        Color(0x35FFFFFF),
-                                                        Color(0x08FFFFFF),
-                                                        Color.Transparent
-                                                    ),
-                                                    start = Offset(0f, 0f),
-                                                    end = Offset(240f, 240f)
+                                                Brush.verticalGradient(
+                                                    colors = listOf(animatedAccent.copy(alpha = 0.35f), animatedDominant)
                                                 )
-                                            )
-                                    )
-
-                                    // Subtle frosted lyrics badge indicating tap-to-slide affordance
-                                    Box(
-                                        modifier = Modifier
-                                            .align(Alignment.BottomEnd)
-                                            .padding(10.dp)
-                                            .size(28.dp)
-                                            .clip(CircleShape)
-                                            .background(Glassmorphism.darkGlassBrush)
-                                            .border(1.dp, Glassmorphism.specularBorderBrush, CircleShape),
+                                            ),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.Lyrics,
+                                            imageVector = Icons.Default.MusicNote,
                                             contentDescription = null,
-                                            tint = SpotifyGreenBright,
-                                            modifier = Modifier.size(14.dp)
+                                            tint = Color(0x88FFFFFF),
+                                            modifier = Modifier.size(72.dp)
                                         )
                                     }
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(14.dp))
-
-                            // Dual Frosted Glass Badges (reflecting real active audio tier)
-                            val isUnmetered = remember(song.id, streamQuality, dataSaver) {
-                                StreamQualityResolver.isUnmeteredNetwork(context)
-                            }
-                            val activeKbps = StreamQualityResolver.resolvedBitrateKbps(
-                                song = song,
-                                quality = streamQuality,
-                                dataSaver = dataSaver,
-                                isUnmeteredNetwork = isUnmetered
+                            // Top subtle scrim for floating controls readability
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(100.dp)
+                                    .align(Alignment.TopCenter)
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colors = listOf(Color(0x990A0A0E), Color.Transparent)
+                                        )
+                                    )
                             )
-                            val tierLabel = when {
-                                song.isPodcast -> "PODCAST"
-                                song.isLocal -> "DEVICE AUDIO"
-                                isDownloaded -> "OFFLINE AUDIO"
-                                dataSaver -> "DATA SAVER"
-                                (activeKbps ?: 0) >= 320 -> "HIGH QUALITY"
-                                activeKbps != null -> "AAC STREAM"
-                                else -> "STREAMING"
-                            }
-                            val bitrateLabel = when {
-                                song.isPodcast -> "SPOKEN"
-                                song.isLocal -> "LOCAL"
-                                isDownloaded -> "SAVED"
-                                activeKbps != null -> "$activeKbps KBPS"
-                                else -> "AUDIO"
-                            }
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
+
+                            // Bottom melt gradient: art's dominant colour blends seamlessly into deckColour
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(artHeight * 0.56f)
+                                    .align(Alignment.BottomCenter)
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colors = listOf(
+                                                Color.Transparent,
+                                                Color(0x780A0A0E),
+                                                animatedDominant.copy(alpha = 0.92f),
+                                                animatedDeckColor
+                                            )
+                                        )
+                                    )
+                            )
+
+                            // Dedicated Title/Artist Band above the deck curve (clean artwork, no labels on art)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .align(Alignment.BottomCenter)
+                                    .padding(bottom = bandBottomClearance, start = 24.dp, end = 24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                // Quality Tier Glass Pill
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(Glassmorphism.accentGlassBrush(accent, 0.22f))
-                                        .border(1.dp, Glassmorphism.accentGlassBorderBrush(accent), RoundedCornerShape(12.dp))
-                                        .padding(horizontal = 9.dp, vertical = 3.dp)
-                                ) {
-                                    Text(
-                                        text = tierLabel,
-                                        color = SpotifyGreenBright,
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 1.2.sp
-                                    )
-                                }
+                                Text(
+                                    text = song.title,
+                                    color = Color.White,
+                                    fontSize = 21.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center
+                                )
+                                Spacer(modifier = Modifier.height(3.dp))
+                                Text(
+                                    text = song.artist,
+                                    color = Color(0xB3FFFFFF),
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
 
-                                // Quality Bitrate Glass Pill
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(Color(0x28FFFFFF))
-                                        .border(1.dp, Glassmorphism.specularBorderBrush, RoundedCornerShape(12.dp))
-                                        .padding(horizontal = 9.dp, vertical = 3.dp)
-                                ) {
-                                    Text(
-                                        text = bitrateLabel,
-                                        color = Color(0xEEFFFFFF),
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 1.sp
-                                    )
+                        // Floating Top Header: [ ‹ ] ---- [ Curved | Immersive ] ---- [ ⋮ ]
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .statusBarsPadding()
+                                .padding(horizontal = 18.dp, vertical = 12.dp)
+                                .align(Alignment.TopCenter),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .shadow(8.dp, CircleShape, ambientColor = Color.Black)
+                                    .clip(CircleShape)
+                                    .background(Color(0x550A0A0E))
+                                    .border(1.dp, Color(0x45FFFFFF), CircleShape)
+                                    .clickable(onClick = onDismiss),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = "Back",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .shadow(12.dp, RoundedCornerShape(20.dp), ambientColor = Color.Black)
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(Color(0x660A0A0E))
+                                    .border(1.dp, Color(0x38FFFFFF), RoundedCornerShape(20.dp))
+                                    .padding(3.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(Glassmorphism.accentGlassBrush(animatedAccent, 0.34f))
+                                            .border(1.dp, Glassmorphism.accentGlassBorderBrush(animatedAccent), RoundedCornerShape(16.dp))
+                                            .clickable { playerMode = NowPlayingMode.CURVED }
+                                            .padding(horizontal = 12.dp, vertical = 5.dp)
+                                    ) {
+                                        Text(
+                                            text = "Curved",
+                                            color = animatedBright,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(Glassmorphism.transparentBrush)
+                                            .clickable { playerMode = NowPlayingMode.IMMERSIVE }
+                                            .padding(horizontal = 12.dp, vertical = 5.dp)
+                                    ) {
+                                        Text(
+                                            text = "Immersive",
+                                            color = Color(0xCCFFFFFF),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(10.dp))
-
-                            // Track Title (bold, centered, matching "New love Song")
-                            Text(
-                                text = song.title,
-                                color = SpotifyWhite,
-                                fontSize = 24.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(horizontal = 16.dp)
-                            )
-
-                            Spacer(modifier = Modifier.height(4.dp))
-
-                            // Artist Name (centered, matching "Albert Mansour")
-                            Text(
-                                text = song.artist,
-                                color = Color(0xFFD6D6E2),
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(horizontal = 24.dp)
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .shadow(8.dp, CircleShape, ambientColor = Color.Black)
+                                    .clip(CircleShape)
+                                    .background(Color(0x550A0A0E))
+                                    .border(1.dp, Color(0x45FFFFFF), CircleShape)
+                                    .clickable { showMoreSheet = true },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.MoreVert,
+                                    contentDescription = "More options",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
                     }
 
-                    // Lower Section: Distinctive Glassmorphic Curved Music Player Console
+                    // 2. Filled Circular Deck rising from the bottom edge (~48% height)
                     CurvedPlayerConsole(
                         progress = playbackState.progress,
                         durationMs = playbackState.durationMs,
@@ -565,12 +670,24 @@ fun FullPlayerModal(
                         onToggleShuffle = onToggleShuffle,
                         onToggleRepeat = onToggleRepeat,
                         onFavoriteClick = onFavoriteClick,
-                        accentColor = accent,
-                        accentBright = SpotifyGreenBright
+                        accentColor = animatedAccent,
+                        accentBright = animatedBright,
+                        deckColor = animatedDeckColor,
+                        prevSongLabel = prevSong?.let { "${it.title} • ${it.artist}" },
+                        nextSongLabel = nextSong?.let { "${it.title} • ${it.artist}" },
+                        queue = playbackState.queue,
+                        currentIndex = playbackState.currentIndex,
+                        onSelectQueueIndex = onSelectQueueIndex,
+                        isActive = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(deckHeight)
+                            .align(Alignment.BottomCenter)
+                            .graphicsLayer {
+                                translationY = deckRiseFraction * size.height * 0.45f
+                            }
                     )
                 }
-
-                Spacer(modifier = Modifier.height(24.dp))
             }
         }
     }
@@ -589,29 +706,87 @@ fun FullPlayerModal(
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp, vertical = 8.dp)
             ) {
-                // Header track summary in sheet
-                Row(
+                // Header track summary + audio quality badges in ⋮ sheet (moved out of hero area)
+                val isUnmetered = remember(song.id, streamQuality, dataSaver) {
+                    StreamQualityResolver.isUnmeteredNetwork(context)
+                }
+                val activeKbps = StreamQualityResolver.resolvedBitrateKbps(
+                    song = song,
+                    quality = streamQuality,
+                    dataSaver = dataSaver,
+                    isUnmeteredNetwork = isUnmetered
+                )
+                val tierLabel = when {
+                    song.isPodcast -> "PODCAST"
+                    song.isLocal -> "DEVICE AUDIO"
+                    isDownloaded -> "OFFLINE AUDIO"
+                    dataSaver -> "DATA SAVER"
+                    (activeKbps ?: 0) >= 320 -> "HIGH QUALITY"
+                    activeKbps != null -> "AAC STREAM"
+                    else -> "STREAMING"
+                }
+                val bitrateLabel = when {
+                    song.isPodcast -> "SPOKEN"
+                    song.isLocal -> "LOCAL"
+                    isDownloaded -> "SAVED"
+                    activeKbps != null -> "$activeKbps KBPS"
+                    else -> "AUDIO"
+                }
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(bottom = 16.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = song.title,
-                            color = SpotifyWhite,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = song.artist,
-                            color = SpotifyTextSecondary,
-                            fontSize = 13.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                    Text(
+                        text = song.title,
+                        color = SpotifyWhite,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = song.artist,
+                        color = SpotifyTextSecondary,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Glassmorphism.accentGlassBrush(accent, 0.22f))
+                                .border(1.dp, Glassmorphism.accentGlassBorderBrush(accent), RoundedCornerShape(12.dp))
+                                .padding(horizontal = 9.dp, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = tierLabel,
+                                color = accentBright,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.2.sp
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0x28FFFFFF))
+                                .border(1.dp, Glassmorphism.specularBorderBrush, RoundedCornerShape(12.dp))
+                                .padding(horizontal = 9.dp, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = bitrateLabel,
+                                color = Color(0xEEFFFFFF),
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp
+                            )
+                        }
                     }
                 }
 

@@ -31,6 +31,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Mic
@@ -70,6 +71,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.spotifly.data.catalog.LibraryGrouping
 import com.example.spotifly.data.catalog.SearchSuggestions
+import com.example.spotifly.data.catalog.TrackMatching
 import com.example.spotifly.data.online.DiscoveryService
 import com.example.spotifly.data.online.LyricSearchMatch
 import com.example.spotifly.data.online.OnlineMusicService
@@ -126,6 +128,7 @@ fun SearchScreen(
     favorites: Set<String>,
     localSongs: List<Song>,
     modifier: Modifier = Modifier,
+    favoriteSongs: List<Song> = emptyList(),
     recentSearches: List<String> = emptyList(),
     downloadStatus: Map<String, DownloadStatus> = emptyMap(),
     playlists: List<Playlist> = emptyList(),
@@ -136,6 +139,7 @@ fun SearchScreen(
     onOpenAlbum: (Album) -> Unit = {},
     onOpenArtist: (Artist) -> Unit = {},
     onOpenPodcasts: () -> Unit = {},
+    onOpenExplore: () -> Unit = {},
     onAddSearchQuery: (String) -> Unit = {},
     onRemoveSearchQuery: (String) -> Unit = {},
     onClearSearchHistory: () -> Unit = {},
@@ -318,9 +322,11 @@ fun SearchScreen(
             },
             placeholder = {
                 Text(
-                    text = if (selectedFilter == "Lyrics") "Type any remembered lyric phrase…" else "Songs, artists, or remembered lyrics",
+                    text = if (selectedFilter == "Lyrics") "Type a lyric phrase…" else "Songs, artists, or lyrics",
                     color = SpotifyTextSecondary,
-                    fontSize = 14.sp
+                    fontSize = 14.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             },
             leadingIcon = {
@@ -366,19 +372,19 @@ fun SearchScreen(
                     }
                 }
             ),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(28.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = Color(0x28FFFFFF),
-                unfocusedContainerColor = Color(0x18FFFFFF),
+                unfocusedContainerColor = Color(0x1EFFFFFF),
                 focusedBorderColor = SpotifyGreen,
-                unfocusedBorderColor = Color(0x25FFFFFF),
+                unfocusedBorderColor = Color(0x30FFFFFF),
                 focusedTextColor = SpotifyWhite,
                 unfocusedTextColor = SpotifyWhite
             ),
             modifier = Modifier
                 .fillMaxWidth()
-                .shadow(12.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black)
-                .border(1.dp, Glassmorphism.specularBorderBrush, RoundedCornerShape(16.dp))
+                .shadow(12.dp, RoundedCornerShape(28.dp), ambientColor = Color.Black)
+                .border(1.dp, Glassmorphism.specularBorderBrush, RoundedCornerShape(28.dp))
         )
 
         if (suggestions.isNotEmpty()) {
@@ -499,6 +505,7 @@ fun SearchScreen(
                 onRemoveSearchQuery = onRemoveSearchQuery,
                 onClearSearchHistory = onClearSearchHistory,
                 onOpenPodcasts = onOpenPodcasts,
+                onOpenExplore = onOpenExplore,
                 onTryLyricSearch = { samplePhrase ->
                     selectedFilter = "Lyrics"
                     searchQuery = samplePhrase
@@ -538,6 +545,7 @@ fun SearchScreen(
                 isSearchingLyrics = isSearchingLyrics,
                 playbackState = playbackState,
                 favorites = favorites,
+                favoriteSongs = favoriteSongs,
                 downloadStatus = downloadStatus,
                 suggestions = suggestions,
                 onSongClick = { song ->
@@ -570,12 +578,74 @@ private fun IdleSearchContent(
     onRemoveSearchQuery: (String) -> Unit,
     onClearSearchHistory: () -> Unit,
     onOpenPodcasts: () -> Unit = {},
+    onOpenExplore: () -> Unit = {},
     onTryLyricSearch: (String) -> Unit = {}
 ) {
     LazyColumn(
-        contentPadding = PaddingValues(bottom = 120.dp),
+        contentPadding = PaddingValues(bottom = 148.dp),
         modifier = Modifier.fillMaxSize()
     ) {
+        // Explore Curved Disc Carousel entry card
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 14.dp)
+                    .shadow(14.dp, RoundedCornerShape(24.dp), ambientColor = SpotifyGreen)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(
+                                SpotifyGreen.copy(alpha = 0.28f),
+                                Color(0x28FFFFFF),
+                                Color(0x1EFFFFFF)
+                            )
+                        )
+                    )
+                    .border(1.dp, Glassmorphism.accentGlassBorderBrush(SpotifyGreen), RoundedCornerShape(24.dp))
+                    .clickable(onClick = onOpenExplore)
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(SpotifyGreen.copy(alpha = 0.24f))
+                        .border(1.dp, SpotifyGreenBright.copy(alpha = 0.65f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Explore,
+                        contentDescription = null,
+                        tint = SpotifyGreenBright,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Explore",
+                        color = SpotifyWhite,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Spin the curved disc carousel",
+                        color = SpotifyTextSecondary,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Text(
+                    text = "Open",
+                    color = SpotifyGreenBright,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
         if (recentSearches.isNotEmpty()) {
             item {
                 Row(
@@ -757,33 +827,22 @@ private fun IdleSearchContent(
                         modifier = Modifier
                             .weight(1f)
                             .height(88.dp)
-                            .shadow(12.dp, RoundedCornerShape(16.dp), ambientColor = category.color.copy(alpha = 0.35f))
-                            .clip(RoundedCornerShape(16.dp))
+                            .shadow(12.dp, RoundedCornerShape(24.dp), ambientColor = category.color.copy(alpha = 0.35f))
+                            .clip(RoundedCornerShape(24.dp))
                             .background(
                                 Brush.linearGradient(
                                     colors = listOf(
-                                        category.color.copy(alpha = 0.90f),
-                                        category.color.copy(alpha = 0.50f),
-                                        Color(0x3514141E)
+                                        category.color.copy(alpha = 0.88f),
+                                        category.color.copy(alpha = 0.52f),
+                                        Color(0xFF14141E)
                                     )
                                 )
                             )
-                            .border(1.2.dp, Glassmorphism.specularBorderBrush, RoundedCornerShape(16.dp))
+                            .border(1.2.dp, Glassmorphism.specularBorderBrush, RoundedCornerShape(24.dp))
                             .clickable { onQueryClick(category.title) }
-                            .padding(14.dp)
+                            .padding(16.dp),
+                        contentAlignment = Alignment.CenterStart
                     ) {
-                        // Glass diagonal sheen
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(
-                                    Brush.linearGradient(
-                                        colors = listOf(Color(0x30FFFFFF), Color.Transparent),
-                                        start = Offset(0f, 0f),
-                                        end = Offset(140f, 140f)
-                                    )
-                                )
-                        )
                         Text(
                             text = category.title,
                             color = SpotifyWhite,
@@ -812,6 +871,7 @@ private fun SearchResultsContent(
     isSearchingLyrics: Boolean = false,
     playbackState: PlaybackState,
     favorites: Set<String>,
+    favoriteSongs: List<Song> = emptyList(),
     downloadStatus: Map<String, DownloadStatus>,
     suggestions: List<String>,
     onSongClick: (Song) -> Unit,
@@ -864,7 +924,7 @@ private fun SearchResultsContent(
 
     if (!hasAnything) {
         LazyColumn(
-            contentPadding = PaddingValues(bottom = 120.dp),
+            contentPadding = PaddingValues(bottom = 148.dp),
             modifier = Modifier.fillMaxSize()
         ) {
             item {
@@ -925,7 +985,7 @@ private fun SearchResultsContent(
     }
 
     LazyColumn(
-        contentPadding = PaddingValues(bottom = 120.dp),
+        contentPadding = PaddingValues(bottom = 148.dp),
         modifier = Modifier.fillMaxSize()
     ) {
         // Top result comes first, exactly like the original's ranked card
@@ -960,7 +1020,7 @@ private fun SearchResultsContent(
                 LyricMatchCard(
                     match = match,
                     isPlaying = playbackState.currentSong?.id == match.song.id,
-                    isFavorite = favorites.contains(match.song.id),
+                    isFavorite = TrackMatching.isSongFavorited(match.song, favorites, favoriteSongs),
                     isDownloaded = downloadStatus[match.song.id] == DownloadStatus.DOWNLOADED || match.song.isDownloaded,
                     isDownloading = downloadStatus[match.song.id] == DownloadStatus.DOWNLOADING,
                     onClick = { onSongClick(match.song) },
@@ -979,7 +1039,7 @@ private fun SearchResultsContent(
                 TrackItem(
                     song = song,
                     isPlaying = playbackState.currentSong?.id == song.id,
-                    isFavorite = favorites.contains(song.id),
+                    isFavorite = TrackMatching.isSongFavorited(song, favorites, favoriteSongs),
                     isDownloaded = downloadStatus[song.id] == DownloadStatus.DOWNLOADED || song.isDownloaded,
                     isDownloading = downloadStatus[song.id] == DownloadStatus.DOWNLOADING,
                     onClick = { onSongClick(song) },

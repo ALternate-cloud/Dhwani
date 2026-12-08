@@ -11,15 +11,18 @@ data class AccentTheme(
 )
 
 val AccentThemes = listOf(
+    AccentTheme("Electric Blue", Color(0xFF3D9BFF), Color(0xFF6FB6FF)),
     AccentTheme("Spotify Green", Color(0xFF1DB954), Color(0xFF1ED760)),
     AccentTheme("Neon Cyan", Color(0xFF00E5CC), Color(0xFF63FFEC)),
     AccentTheme("Ultra Violet", Color(0xFF9D6BFF), Color(0xFFBD9EFF)),
-    AccentTheme("Electric Blue", Color(0xFF3D9BFF), Color(0xFF6FB6FF)),
     AccentTheme("Sunset Amber", Color(0xFFFF9F1C), Color(0xFFFFBE5C)),
     AccentTheme("Rose Punch", Color(0xFFFF4D6D), Color(0xFFFF758F))
 )
 
-val LocalAccentTheme = staticCompositionLocalOf { AccentThemes.first() }
+val DefaultAccentTheme = AccentThemes.first()
+val LocalAccentTheme = staticCompositionLocalOf { DefaultAccentTheme }
+val LocalReduceMotion = staticCompositionLocalOf { false }
+val LocalLowPowerMode = staticCompositionLocalOf { false }
 
 /**
  * Every surface colour the app draws. The names below are historic (Spotify-*)
@@ -41,15 +44,15 @@ data class SpotiflyPalette(
 )
 
 val DarkPalette = SpotiflyPalette(
-    background = Color(0xFF121212),
-    surface = Color(0xFF181818),
-    card = Color(0xFF242424),
-    elevated = Color(0xFF282828),
+    background = Color(0xFF0A0A0E),
+    surface = Color(0xFF101016),
+    card = Color(0xFF181822),
+    elevated = Color(0xFF20202C),
     textPrimary = Color(0xFFFFFFFF),
-    textSecondary = Color(0xFFB3B3B3),
-    divider = Color(0xFF2A2A2A),
+    textSecondary = Color(0xB3FFFFFF),
+    divider = Color(0x22FFFFFF),
     error = Color(0xFFE91429),
-    onAccent = Color(0xFF121212),
+    onAccent = Color(0xFF0A0A0E),
     scrim = Color(0xFF000000),
     isDark = true
 )

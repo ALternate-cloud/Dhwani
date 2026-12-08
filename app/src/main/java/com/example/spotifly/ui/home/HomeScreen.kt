@@ -1,6 +1,10 @@
 package com.example.spotifly.ui.home
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.History
@@ -33,12 +38,14 @@ import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,12 +56,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.example.spotifly.data.catalog.TrackMatching
 import com.example.spotifly.data.online.ChartFeed
 import com.example.spotifly.data.online.OnlineMusicService
 import com.example.spotifly.data.stats.ArtistStat
@@ -64,6 +76,7 @@ import com.example.spotifly.model.Playlist
 import com.example.spotifly.model.PlaybackState
 import com.example.spotifly.model.Song
 import com.example.spotifly.theme.Glassmorphism
+import com.example.spotifly.theme.LocalReduceMotion
 import com.example.spotifly.theme.SpotifyBackground
 import com.example.spotifly.theme.SpotifyBlack
 import com.example.spotifly.theme.SpotifyCard
@@ -90,6 +103,7 @@ fun HomeScreen(
     playbackState: PlaybackState,
     favorites: Set<String>,
     modifier: Modifier = Modifier,
+    favoriteSongs: List<Song> = emptyList(),
     recentlyPlayed: List<Song> = emptyList(),
     topArtists: List<ArtistStat> = emptyList(),
     playlists: List<Playlist> = emptyList(),
@@ -110,6 +124,7 @@ fun HomeScreen(
     onOpenStats: () -> Unit = {},
     onOpenAudioSettings: () -> Unit = {},
     onOpenDiscover: () -> Unit = {},
+    onOpenExplore: () -> Unit = {},
 ) {
     val greeting = remember {
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
@@ -145,12 +160,22 @@ fun HomeScreen(
     }
 
     val accent = SpotifyGreen
+    val activeHeroSong = chartFeeds.firstOrNull()?.songs?.firstOrNull() ?: trendingHits.firstOrNull()
+
+    // Track duplicated artwork URLs across top artists so shared movie posters are never shown
+    val duplicateArtistUrls = remember(topArtists) {
+        topArtists.mapNotNull { it.artworkUrl?.takeIf(String::isNotBlank) }
+            .groupingBy { it }
+            .eachCount()
+            .filterValues { it > 1 }
+            .keys
+    }
 
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
             .background(SpotifyBackground),
-        contentPadding = PaddingValues(bottom = 120.dp)
+        contentPadding = PaddingValues(bottom = 148.dp)
     ) {
         // 1. Top Greeting & Profile Area (Screen B)
         item {
@@ -297,21 +322,22 @@ fun HomeScreen(
         }
 
         // 3. Featured Music Hero Card (Screen B)
-        if (trendingHits.isNotEmpty() && (selectedCategory == "All" || selectedCategory == "Trending")) {
+        if (activeHeroSong != null && (selectedCategory == "All" || selectedCategory == "Trending")) {
             item {
-                val activeHeroSong = chartFeeds.firstOrNull()?.songs?.firstOrNull() ?: trendingHits.first()
                 val activeHeroQueue = chartFeeds.firstOrNull()?.songs?.takeIf { it.isNotEmpty() } ?: trendingHits
                 val isFeaturedPlaying = playbackState.currentSong?.id == activeHeroSong.id && playbackState.isPlaying
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp)
-                ) {
-                    FeaturedMusicHeroCard(
-                        song = activeHeroSong,
-                        isPlaying = isFeaturedPlaying,
-                        onClick = { onPlayQueue(activeHeroQueue, 0) }
-                    )
+                StaggeredHomeEntrance(index = 0) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 6.dp)
+                    ) {
+                        FeaturedMusicHeroCard(
+                            song = activeHeroSong,
+                            isPlaying = isFeaturedPlaying,
+                            onClick = { onPlayQueue(activeHeroQueue, 0) }
+                        )
+                    }
                 }
             }
         }
@@ -367,18 +393,51 @@ fun HomeScreen(
 
             if (chartFeeds.isNotEmpty()) {
                 item {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        items(chartFeeds, key = { "chart_card_${it.id}" }) { chart ->
-                            TopChartCard(
-                                chart = chart,
-                                onCardClick = { onOpenChart(chart) },
-                                onPlayClick = {
-                                    if (chart.songs.isNotEmpty()) onPlayQueue(chart.songs, 0)
-                                }
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        // Subtle curved "river" backdrop behind chart cards
+                        Canvas(
+                            modifier = Modifier
+                                .matchParentSize()
+                        ) {
+                            val h = size.height
+                            val w = size.width
+                            val riverPath = Path().apply {
+                                moveTo(0f, h * 0.52f)
+                                cubicTo(
+                                    w * 0.30f, h * 0.18f,
+                                    w * 0.70f, h * 0.85f,
+                                    w, h * 0.42f
+                                )
+                            }
+                            drawPath(
+                                path = riverPath,
+                                brush = Brush.horizontalGradient(
+                                    colors = listOf(
+                                        accent.copy(alpha = 0.04f),
+                                        accent.copy(alpha = 0.14f),
+                                        accent.copy(alpha = 0.04f)
+                                    )
+                                ),
+                                style = Stroke(width = 42.dp.toPx(), cap = StrokeCap.Round)
                             )
+                        }
+
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            itemsIndexed(chartFeeds, key = { _, it -> "chart_card_${it.id}" }) { idx, chart ->
+                                StaggeredHomeEntrance(index = idx + 1) {
+                                    TopChartCard(
+                                        chart = chart,
+                                        heroArtworkUrl = activeHeroSong?.artworkUrl,
+                                        onCardClick = { onOpenChart(chart) },
+                                        onPlayClick = {
+                                            if (chart.songs.isNotEmpty()) onPlayQueue(chart.songs, 0)
+                                        }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -410,19 +469,47 @@ fun HomeScreen(
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold
                     )
-                    Text(
-                        text = "See all",
-                        color = accent,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.clickable {
-                            if (activeChartFeed != null) {
-                                onOpenChart(activeChartFeed)
-                            } else {
-                                selectedCategory = "Trending"
-                            }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Glassmorphism.accentGlassBrush(accent, 0.22f))
+                                .border(1.dp, Glassmorphism.accentGlassBorderBrush(accent), RoundedCornerShape(14.dp))
+                                .clickable(onClick = onOpenExplore)
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Explore,
+                                contentDescription = "Explore",
+                                tint = SpotifyGreenBright,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = "Explore",
+                                color = SpotifyGreenBright,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
-                    )
+                        Text(
+                            text = "See all",
+                            color = accent,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.clickable {
+                                if (activeChartFeed != null) {
+                                    onOpenChart(activeChartFeed)
+                                } else {
+                                    selectedCategory = "Trending"
+                                }
+                            }
+                        )
+                    }
                 }
 
                 if (!offlineMode && chartFeeds.isNotEmpty()) {
@@ -462,7 +549,7 @@ fun HomeScreen(
                     rank = index + 1,
                     song = song,
                     isPlaying = playbackState.currentSong?.id == song.id && playbackState.isPlaying,
-                    isFavorite = favorites.contains(song.id),
+                    isFavorite = TrackMatching.isSongFavorited(song, favorites, favoriteSongs),
                     onClick = { onPlayQueue(rankedQueue, index) },
                     onFavoriteClick = { onFavoriteClick(song) }
                 )
@@ -523,6 +610,7 @@ fun HomeScreen(
                     items(topArtists.take(10), key = { "top_art_${it.name}" }) { stat ->
                         TopArtistCard(
                             stat = stat,
+                            isDuplicatePoster = stat.artworkUrl != null && stat.artworkUrl in duplicateArtistUrls,
                             onClick = {
                                 onOpenArtist(
                                     Artist(
@@ -611,7 +699,7 @@ fun HomeScreen(
             TrackItem(
                 song = song,
                 isPlaying = playbackState.currentSong?.id == song.id,
-                isFavorite = favorites.contains(song.id),
+                isFavorite = TrackMatching.isSongFavorited(song, favorites, favoriteSongs),
                 onClick = { onPlayQueue(trendingHits, index) },
                 onFavoriteClick = { onFavoriteClick(song) },
                 onMoreClick = { onTrackMoreClick(song) }
@@ -621,19 +709,62 @@ fun HomeScreen(
 }
 
 @Composable
+private fun StaggeredHomeEntrance(
+    index: Int,
+    content: @Composable () -> Unit
+) {
+    val reduceMotion = LocalReduceMotion.current
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!reduceMotion && index > 0) {
+            kotlinx.coroutines.delay((index.coerceAtMost(8) * 60).toLong())
+        }
+        visible = true
+    }
+    val animMs = if (reduceMotion) 120 else 350
+    val alpha by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = tween(durationMillis = animMs, easing = FastOutSlowInEasing),
+        label = "homeEntranceAlpha"
+    )
+    val offsetY by animateFloatAsState(
+        targetValue = if (visible || reduceMotion) 0f else 16f,
+        animationSpec = tween(durationMillis = animMs, easing = FastOutSlowInEasing),
+        label = "homeEntranceRise"
+    )
+    Box(
+        modifier = Modifier.graphicsLayer {
+            this.alpha = alpha
+            this.translationY = offsetY * density
+        }
+    ) {
+        content()
+    }
+}
+
+@Composable
 private fun TopChartCard(
     chart: ChartFeed,
+    heroArtworkUrl: String? = null,
     onCardClick: () -> Unit,
     onPlayClick: () -> Unit
 ) {
     val accent = SpotifyGreen
+    // Avoid duplicating the hero artwork on the Global Top 25 / chart card
+    val distinctChartArt = remember(chart.id, chart.artworkUrl, heroArtworkUrl) {
+        val primary = chart.artworkUrl?.takeIf { it.isNotBlank() && it != heroArtworkUrl }
+        primary ?: chart.songs.firstOrNull { !it.artworkUrl.isNullOrBlank() && it.artworkUrl != heroArtworkUrl }?.artworkUrl
+    }
+    val displayArt = distinctChartArt ?: chart.artworkUrl
+    val isSameAsHero = !displayArt.isNullOrBlank() && displayArt == heroArtworkUrl
+
     Column(
         modifier = Modifier
             .width(184.dp)
-            .shadow(16.dp, RoundedCornerShape(18.dp), ambientColor = Color.Black)
-            .clip(RoundedCornerShape(18.dp))
+            .shadow(16.dp, RoundedCornerShape(24.dp), ambientColor = Color.Black)
+            .clip(RoundedCornerShape(24.dp))
             .background(Glassmorphism.darkGlassBrush)
-            .border(1.2.dp, Glassmorphism.specularBorderBrush, RoundedCornerShape(18.dp))
+            .border(1.2.dp, Glassmorphism.specularBorderBrush, RoundedCornerShape(24.dp))
             .clickable(onClick = onCardClick)
             .padding(12.dp)
     ) {
@@ -641,16 +772,27 @@ private fun TopChartCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(132.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(18.dp))
                 .background(Color(0xFF1A1A26))
-                .border(1.dp, Glassmorphism.specularBorderBrush, RoundedCornerShape(14.dp))
+                .border(1.dp, Glassmorphism.specularBorderBrush, RoundedCornerShape(18.dp))
         ) {
-            if (!chart.artworkUrl.isNullOrBlank()) {
+            if (!displayArt.isNullOrBlank()) {
                 AsyncImage(
-                    model = chart.artworkUrl,
+                    model = displayArt,
                     contentDescription = chart.title,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (isSameAsHero) {
+                                Modifier.graphicsLayer {
+                                    scaleX = 1.24f
+                                    scaleY = 1.24f
+                                    translationX = 18f
+                                    translationY = -14f
+                                }
+                            } else Modifier
+                        )
                 )
             } else {
                 Icon(
@@ -663,13 +805,17 @@ private fun TopChartCard(
                 )
             }
 
-            // Dark scrim for readability
+            // Dark scrim for readability (plus accent tint if fallback crop was used)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            colors = listOf(Color(0x55000000), Color.Transparent, Color(0xBB08080E))
+                            colors = if (isSameAsHero) {
+                                listOf(accent.copy(alpha = 0.28f), Color(0x44000000), Color(0xCC08080E))
+                            } else {
+                                listOf(Color(0x55000000), Color.Transparent, Color(0xBB08080E))
+                            }
                         )
                     )
             )
@@ -750,11 +896,11 @@ private fun FeaturedMusicHeroCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(208.dp)
-            .shadow(24.dp, RoundedCornerShape(22.dp), ambientColor = Color.Black)
-            .clip(RoundedCornerShape(22.dp))
+            .height(212.dp)
+            .shadow(24.dp, RoundedCornerShape(36.dp), ambientColor = Color.Black)
+            .clip(RoundedCornerShape(36.dp))
             .background(Glassmorphism.deepObsidianGlassBrush)
-            .border(1.5.dp, Glassmorphism.specularBorderBrush, RoundedCornerShape(22.dp))
+            .border(1.2.dp, Glassmorphism.specularBorderBrush, RoundedCornerShape(36.dp))
             .clickable(onClick = onClick)
     ) {
         if (!song.artworkUrl.isNullOrEmpty()) {
@@ -975,9 +1121,9 @@ private fun TrendingRankedTrackRow(
             modifier = Modifier.size(36.dp)
         ) {
             Icon(
-                imageVector = Icons.Default.Favorite,
+                imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Outlined.FavoriteBorder,
                 contentDescription = "Favorite",
-                tint = if (isFavorite) accent else Color(0x60FFFFFF),
+                tint = if (isFavorite) accent else Color(0xB3FFFFFF),
                 modifier = Modifier.size(18.dp)
             )
         }
@@ -1148,7 +1294,34 @@ private fun MixCard(mix: Mix, onClick: () -> Unit) {
 }
 
 @Composable
-private fun TopArtistCard(stat: ArtistStat, onClick: () -> Unit) {
+private fun TopArtistCard(
+    stat: ArtistStat,
+    isDuplicatePoster: Boolean = false,
+    onClick: () -> Unit
+) {
+    val accent = SpotifyGreen
+    val accentBright = SpotifyGreenBright
+    var resolvedArtistPhoto by remember(stat.name) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(stat.name) {
+        val candidates = runCatching { OnlineMusicService.searchArtists(stat.name) }.getOrDefault(emptyList())
+        val exact = candidates.firstOrNull {
+            it.name.equals(stat.name, ignoreCase = true) && !it.artworkUrl.isNullOrBlank()
+        }
+        resolvedArtistPhoto = exact?.artworkUrl
+    }
+
+    // Never show another artist's or a shared movie poster; fall back to generated initial-letter disc
+    val displayImageUrl = resolvedArtistPhoto ?: if (!isDuplicatePoster) stat.artworkUrl else null
+    val initials = remember(stat.name) {
+        stat.name.trim()
+            .split(Regex("\\s+"))
+            .filter { it.isNotEmpty() }
+            .take(2)
+            .joinToString("") { it.first().uppercaseChar().toString() }
+            .ifBlank { "?" }
+    }
+
     Column(
         modifier = Modifier
             .width(120.dp)
@@ -1159,22 +1332,27 @@ private fun TopArtistCard(stat: ArtistStat, onClick: () -> Unit) {
             modifier = Modifier
                 .size(120.dp)
                 .clip(CircleShape)
-                .background(SpotifyCard),
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(accentBright.copy(alpha = 0.85f), accent.copy(alpha = 0.55f), Color(0xFF141824))
+                    )
+                )
+                .border(1.2.dp, Glassmorphism.specularBorderBrush, CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            if (!stat.artworkUrl.isNullOrEmpty()) {
+            if (!displayImageUrl.isNullOrEmpty()) {
                 AsyncImage(
-                    model = stat.artworkUrl,
+                    model = displayImageUrl,
                     contentDescription = stat.name,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop
                 )
             } else {
-                Icon(
-                    imageVector = Icons.Default.MusicNote,
-                    contentDescription = null,
-                    tint = SpotifyTextSecondary,
-                    modifier = Modifier.size(36.dp)
+                Text(
+                    text = initials,
+                    color = Color.White,
+                    fontSize = 34.sp,
+                    fontWeight = FontWeight.Bold
                 )
             }
         }

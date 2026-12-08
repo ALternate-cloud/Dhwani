@@ -51,6 +51,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             val accentName by prefs.accentName.collectAsState()
             val themeMode by prefs.themeMode.collectAsState()
+            val reduceMotion by prefs.reduceMotion.collectAsState()
+            val powerManager = getSystemService(android.os.PowerManager::class.java)
+            val lowPowerMode = powerManager?.isPowerSaveMode == true
             val accent = AccentThemes.find { it.name == accentName } ?: AccentThemes.first()
             val systemDark = isSystemInDarkTheme()
             val darkTheme = when (themeMode) {
@@ -68,7 +71,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            SpotiflyTheme(accent = accent, darkTheme = darkTheme) {
+            SpotiflyTheme(
+                accent = accent,
+                darkTheme = darkTheme,
+                reduceMotion = reduceMotion,
+                lowPowerMode = lowPowerMode
+            ) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     MainNavigation(
                         deepLink = pendingDeepLink.value,
