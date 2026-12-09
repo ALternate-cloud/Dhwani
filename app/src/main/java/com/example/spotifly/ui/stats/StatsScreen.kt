@@ -43,7 +43,12 @@ import coil.compose.AsyncImage
 import com.example.spotifly.data.stats.ArtistStat
 import com.example.spotifly.data.stats.ListeningStats
 import com.example.spotifly.data.stats.TrackStat
+import androidx.compose.foundation.border
+import com.example.spotifly.theme.DeepDescentTokens
+import com.example.spotifly.theme.SpaceGroteskFontFamily
 import com.example.spotifly.theme.SpotifyBackground
+import com.example.spotifly.ui.components.DeepDescentBubbles
+import com.example.spotifly.ui.components.DeepDescentRays
 import com.example.spotifly.theme.SpotifyCard
 import com.example.spotifly.theme.SpotifyGreen
 import com.example.spotifly.theme.SpotifyTextSecondary
@@ -64,12 +69,18 @@ fun StatsScreen(
 ) {
     val context = LocalContext.current
 
-    LazyColumn(
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .background(SpotifyBackground),
-        contentPadding = PaddingValues(bottom = 140.dp)
+            .background(DeepDescentTokens.DepthGradientBrush)
     ) {
+        DeepDescentRays(height = 420.dp, alpha = 0.08f)
+        DeepDescentBubbles()
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 140.dp)
+        ) {
         item {
             Row(
                 modifier = Modifier
@@ -187,6 +198,7 @@ fun StatsScreen(
             }
         }
     }
+    }
 }
 
 @Composable
@@ -198,12 +210,13 @@ private fun WrappedCard(stats: ListeningStats, onShare: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(24.dp))
             .background(
                 Brush.linearGradient(
-                    listOf(Color(0xFF145C3A), Color(0xFF08251A))
+                    listOf(Color(0xFF0E5C86), Color(0xFF050F2C))
                 )
             )
+            .border(1.dp, DeepDescentTokens.GlassBorderStrong, RoundedCornerShape(24.dp))
             .padding(18.dp)
     ) {
         Row(
@@ -230,7 +243,8 @@ private fun WrappedCard(stats: ListeningStats, onShare: () -> Unit) {
 
         Text(
             text = stats.totalMinutes.toString(),
-            color = SpotifyGreen,
+            fontFamily = SpaceGroteskFontFamily,
+            color = DeepDescentTokens.AccentTeal,
             fontSize = 44.sp,
             fontWeight = FontWeight.Bold
         )
@@ -276,8 +290,9 @@ private fun WrappedCard(stats: ListeningStats, onShare: () -> Unit) {
 private fun StatTile(label: String, value: String, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(SpotifyCard)
+            .clip(RoundedCornerShape(16.dp))
+            .background(DeepDescentTokens.GlassFill)
+            .border(1.dp, DeepDescentTokens.GlassBorderSubtle, RoundedCornerShape(16.dp))
             .padding(14.dp)
     ) {
         Text(

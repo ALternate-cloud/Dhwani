@@ -62,7 +62,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.spotifly.model.Lyrics
 import com.example.spotifly.theme.Glassmorphism
+import com.example.spotifly.theme.LocalLyricOffsetMs
 import com.example.spotifly.theme.SpotifyGreen
+import com.example.spotifly.theme.LocalLyricOffsetMs
 import com.example.spotifly.theme.SpotifyGreenBright
 import com.example.spotifly.theme.SpotifyTextSecondary
 import com.example.spotifly.theme.SpotifyWhite
@@ -284,7 +286,8 @@ fun LyricsView(
                 }
 
                 lyrics.isSynced && lyrics.lines.isNotEmpty() -> {
-                    val activeIndex = lyrics.getActiveLineIndex(currentPositionMs)
+                    val lyricOffsetMs = LocalLyricOffsetMs.current
+                    val activeIndex = lyrics.getActiveLineIndex((currentPositionMs + lyricOffsetMs).coerceAtLeast(0L))
 
                     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                         val viewportHeightPx = with(LocalDensity.current) { maxHeight.toPx().toInt() }

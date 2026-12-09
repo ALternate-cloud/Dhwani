@@ -46,6 +46,28 @@ import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.zIndex
+import coil.compose.AsyncImage
+import com.example.spotifly.theme.DeepDescentTokens
+import com.example.spotifly.theme.InterFontFamily
+import com.example.spotifly.theme.LocalMotion3DEnabled
+import com.example.spotifly.theme.LocalReduceMotion
+import com.example.spotifly.theme.SpaceGroteskFontFamily
+import com.example.spotifly.ui.components.DeepDescentBubbles
+import com.example.spotifly.ui.components.DeepDescentChip
+import com.example.spotifly.ui.components.DeepDescentRays
+import com.example.spotifly.ui.components.deepDescentSwim
+import com.example.spotifly.ui.components.pingPongEased
+import com.example.spotifly.ui.components.rememberDeepDescentClockMs
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.PushPin
@@ -138,6 +160,7 @@ fun LibraryScreen(
     pinnedPlaylistIds: List<String> = emptyList(),
     libraryLayout: LibraryLayout = LibraryLayout.LIST,
     hideExplicit: Boolean = false,
+    isVisible: Boolean = true,
     onScanLocalSongs: () -> Unit,
     onSongClick: (Song) -> Unit,
     onPlayQueue: (List<Song>, Int) -> Unit = { _, _ -> },
@@ -315,119 +338,107 @@ fun LibraryScreen(
         Playlist(id = "liked-songs", name = "Liked Songs", songs = songs.filterNot { hideExplicit && it.isExplicit })
     }
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .background(SpotifyBackground)
-            .padding(horizontal = 16.dp)
+            .background(DeepDescentTokens.DepthGradientBrush)
     ) {
-        Spacer(modifier = Modifier.height(20.dp))
+        DeepDescentRays(height = 420.dp, alpha = 0.08f, isVisible = isVisible)
+        DeepDescentBubbles(isVisible = isVisible)
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 20.dp)
         ) {
-            Text(
-                text = "Your Library",
-                color = SpotifyWhite,
-                fontSize = 26.sp,
-                fontWeight = FontWeight.Bold
-            )
+            Spacer(modifier = Modifier.height(20.dp))
 
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Your Library",
+                    style = DeepDescentTokens.ScreenTitleStyle
+                )
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(DeepDescentTokens.GlassFill)
+                            .border(1.dp, Color(0x667FE7F5), CircleShape)
+                            .clickable(onClick = onToggleLayout),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (libraryLayout == LibraryLayout.GRID) {
+                                Icons.AutoMirrored.Filled.ViewList
+                            } else {
+                                Icons.Default.GridView
+                            },
+                            contentDescription = if (libraryLayout == LibraryLayout.GRID) {
+                                "Show as list"
+                            } else {
+                                "Show as grid"
+                            },
+                            tint = DeepDescentTokens.TextPrimary,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                    when (selectedTab) {
+                        "Device" -> Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(DeepDescentTokens.GlassFill)
+                                .border(1.dp, Color(0x667FE7F5), CircleShape)
+                                .clickable {
+                                    if (hasPermission) onScanLocalSongs()
+                                    else permissionLauncher.launch(permissionToRequest)
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.Refresh, contentDescription = "Scan", tint = DeepDescentTokens.TextPrimary, modifier = Modifier.size(19.dp))
+                        }
+                        "Playlists" -> Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(DeepDescentTokens.GlassFill)
+                                .border(1.dp, Color(0x667FE7F5), CircleShape)
+                                .clickable { showCreatePlaylistDialog = true },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = "New Playlist", tint = DeepDescentTokens.TextPrimary, modifier = Modifier.size(20.dp))
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Deep Descent Library Filter Chips
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Frosted Glass Layout Toggle Button
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(Color(0x24FFFFFF))
-                        .border(1.dp, Glassmorphism.specularBorderBrush, CircleShape)
-                        .clickable(onClick = onToggleLayout),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = if (libraryLayout == LibraryLayout.GRID) {
-                            Icons.AutoMirrored.Filled.ViewList
-                        } else {
-                            Icons.Default.GridView
-                        },
-                        contentDescription = if (libraryLayout == LibraryLayout.GRID) {
-                            "Show as list"
-                        } else {
-                            "Show as grid"
-                        },
-                        tint = SpotifyWhite,
-                        modifier = Modifier.size(19.dp)
-                    )
-                }
-                when (selectedTab) {
-                    "Device" -> Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(Color(0x24FFFFFF))
-                            .border(1.dp, Glassmorphism.specularBorderBrush, CircleShape)
-                            .clickable {
-                                if (hasPermission) onScanLocalSongs()
-                                else permissionLauncher.launch(permissionToRequest)
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Scan", tint = SpotifyWhite, modifier = Modifier.size(19.dp))
-                    }
-                    "Playlists" -> Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(Color(0x24FFFFFF))
-                            .border(1.dp, Glassmorphism.specularBorderBrush, CircleShape)
-                            .clickable { showCreatePlaylistDialog = true },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = "New Playlist", tint = SpotifyWhite, modifier = Modifier.size(20.dp))
-                    }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Frosted Glass Library Tabs
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            libraryTabs.forEach { tab ->
-                val isSelected = selectedTab == tab
-                Box(
-                    modifier = Modifier
-                        .shadow(if (isSelected) 8.dp else 2.dp, RoundedCornerShape(20.dp), ambientColor = if (isSelected) SpotifyGreen else Color.Transparent)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(if (isSelected) Glassmorphism.accentGlassBrush(SpotifyGreen) else Glassmorphism.subtleGlassFill)
-                        .border(
-                            1.2.dp,
-                            if (isSelected) Glassmorphism.accentGlassBorderBrush(SpotifyGreen) else Glassmorphism.specularBorderBrush,
-                            RoundedCornerShape(20.dp)
-                        )
-                        .clickable { selectedTab = tab }
-                        .padding(horizontal = 16.dp, vertical = 7.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = tab,
-                        color = if (isSelected) SpotifyGreenBright else SpotifyWhite,
-                        fontSize = 12.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                libraryTabs.forEach { tab ->
+                    val label = if (tab == "Liked Songs") "Liked" else tab
+                    DeepDescentChip(
+                        text = label,
+                        selected = selectedTab == tab,
+                        onClick = { selectedTab = tab }
                     )
                 }
             }
-        }
 
         Spacer(modifier = Modifier.height(10.dp))
 
@@ -456,19 +467,16 @@ fun LibraryScreen(
                     )
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = Color(0x28FFFFFF),
-                    unfocusedContainerColor = Color(0x18FFFFFF),
-                    focusedBorderColor = SpotifyGreen,
-                    unfocusedBorderColor = Color(0x20FFFFFF),
-                    focusedTextColor = SpotifyWhite,
-                    unfocusedTextColor = SpotifyWhite
+                    focusedContainerColor = DeepDescentTokens.GlassFill,
+                    unfocusedContainerColor = DeepDescentTokens.GlassFill,
+                    focusedBorderColor = DeepDescentTokens.AccentTeal,
+                    unfocusedBorderColor = DeepDescentTokens.GlassBorderSubtle,
+                    focusedTextColor = DeepDescentTokens.TextPrimary,
+                    unfocusedTextColor = DeepDescentTokens.TextPrimary
                 ),
-                modifier = Modifier
-                    .weight(1f)
-                    .shadow(8.dp, RoundedCornerShape(14.dp), ambientColor = Color.Black)
-                    .border(1.dp, Glassmorphism.specularBorderBrush, RoundedCornerShape(14.dp))
+                modifier = Modifier.weight(1f)
             )
 
             val sortLabel = if (selectedTab == "Playlists") playlistSort.label else librarySort.label
@@ -515,6 +523,7 @@ fun LibraryScreen(
                 shelfState = playlistShelfState,
                 searchQuery = searchQuery,
                 layout = libraryLayout,
+                isVisible = isVisible,
                 bannerMessage = importBannerMessage,
                 onDismissBanner = { importBannerMessage = null },
                 onOpenPlaylist = { selectedPlaylistId = it.id },
@@ -884,6 +893,7 @@ fun LibraryScreen(
             }
         )
     }
+    }
 }
 
 @Composable
@@ -894,6 +904,7 @@ private fun PlaylistsTab(
     shelfState: LazyListState,
     searchQuery: String,
     layout: LibraryLayout,
+    isVisible: Boolean = true,
     bannerMessage: String? = null,
     onDismissBanner: () -> Unit = {},
     onOpenPlaylist: (Playlist) -> Unit,
@@ -970,19 +981,20 @@ private fun PlaylistsTab(
     ) {
         if (searchQuery.isBlank() || likedCollection != null) {
             item {
-                PlaylistRackHeader("Playlist Shelf", "View wall", onToggleLayout)
-                LazyRow(
-                    state = shelfState,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (likedCollection != null) {
-                        item(key = "liked-songs-tile") {
-                            PlaylistRecordTile(likedCollection, Modifier.width(142.dp), isLikedSongs = true, onClick = onOpenLikedSongs)
+                val coverFlowItems = remember(likedCollection, pinned, rest) {
+                    buildList {
+                        if (likedCollection != null) add(likedCollection to true)
+                        (pinned + rest).forEach { add(it to false) }
+                    }
+                }
+                if (coverFlowItems.isNotEmpty()) {
+                    LibraryCoverFlow(
+                        items = coverFlowItems,
+                        isVisible = isVisible,
+                        onOpenPlaylist = { playlist, isLiked ->
+                            if (isLiked) onOpenLikedSongs() else onOpenPlaylist(playlist)
                         }
-                    }
-                    items(pinned + rest, key = { "playlist_${it.id}" }) { playlist ->
-                        PlaylistRecordTile(playlist, Modifier.width(142.dp), onClick = { onOpenPlaylist(playlist) })
-                    }
+                    )
                 }
             }
         }
@@ -997,15 +1009,15 @@ private fun PlaylistsTab(
         }
         if (pinned.isNotEmpty()) {
             item { SectionLabel("Pinned") }
-            items(pinned, key = { "pinned_${it.id}" }) { playlist ->
-                PlaylistRow(playlist, onOpenPlaylist, onSharePlaylist, onTogglePin, isPinned = true)
+            itemsIndexed(pinned, key = { _, it -> "pinned_${it.id}" }) { idx, playlist ->
+                PlaylistRow(playlist, idx, isVisible, onOpenPlaylist, onSharePlaylist, onTogglePin, isPinned = true)
             }
         }
         if (pinned.isNotEmpty() && rest.isNotEmpty()) {
             item { SectionLabel("All playlists") }
         }
-        items(rest, key = { it.id }) { playlist ->
-            PlaylistRow(playlist, onOpenPlaylist, onSharePlaylist, onTogglePin, isPinned = false)
+        itemsIndexed(rest, key = { _, it -> it.id }) { idx, playlist ->
+            PlaylistRow(playlist, idx + pinned.size, isVisible, onOpenPlaylist, onSharePlaylist, onTogglePin, isPinned = false)
         }
         if (searchQuery.isBlank() && pinned.isEmpty() && rest.isEmpty()) {
             item { EmptyLibraryMessage("No playlists created yet") }
@@ -1042,9 +1054,9 @@ private fun PlaylistManagementActionsRow(
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Glassmorphism.darkGlassBrush)
-                    .border(0.8.dp, Glassmorphism.specularBorderBrush, RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(DeepDescentTokens.GlassFill)
+                    .border(1.dp, DeepDescentTokens.GlassBorderSubtle, RoundedCornerShape(14.dp))
                     .clickable(onClick = onImportPlaylist)
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1053,13 +1065,13 @@ private fun PlaylistManagementActionsRow(
                 Icon(
                     imageVector = Icons.Default.FileUpload,
                     contentDescription = null,
-                    tint = SpotifyGreenBright,
+                    tint = DeepDescentTokens.AccentTeal,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = "Import Playlist",
-                    color = SpotifyWhite,
+                    color = DeepDescentTokens.TextPrimary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -1070,9 +1082,9 @@ private fun PlaylistManagementActionsRow(
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Glassmorphism.darkGlassBrush)
-                    .border(0.8.dp, Glassmorphism.specularBorderBrush, RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(DeepDescentTokens.GlassFill)
+                    .border(1.dp, DeepDescentTokens.GlassBorderSubtle, RoundedCornerShape(14.dp))
                     .clickable(onClick = onBackupAllPlaylists)
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1081,13 +1093,13 @@ private fun PlaylistManagementActionsRow(
                 Icon(
                     imageVector = Icons.Default.FileDownload,
                     contentDescription = null,
-                    tint = SpotifyGreenBright,
+                    tint = DeepDescentTokens.AccentTeal,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = "Backup All",
-                    color = SpotifyWhite,
+                    color = DeepDescentTokens.TextPrimary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1
@@ -1169,8 +1181,9 @@ private fun CreatePlaylistCard(onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(SpotifyCard)
+            .clip(RoundedCornerShape(16.dp))
+            .background(DeepDescentTokens.GlassFill)
+            .border(1.dp, DeepDescentTokens.GlassBorderSubtle, RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -1178,14 +1191,15 @@ private fun CreatePlaylistCard(onClick: () -> Unit) {
         Box(
             modifier = Modifier
                 .size(46.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(SpotifyGreen.copy(alpha = 0.2f)),
+                .clip(RoundedCornerShape(10.dp))
+                .background(DeepDescentTokens.ChipSelectedFill)
+                .border(1.dp, DeepDescentTokens.AccentTeal.copy(alpha = 0.5f), RoundedCornerShape(10.dp)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = Icons.Default.Add,
                 contentDescription = "New",
-                tint = SpotifyGreen,
+                tint = DeepDescentTokens.AccentTeal,
                 modifier = Modifier.size(24.dp)
             )
         }
@@ -1193,15 +1207,151 @@ private fun CreatePlaylistCard(onClick: () -> Unit) {
         Column {
             Text(
                 text = "Create Playlist",
-                color = SpotifyWhite,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold
+                style = DeepDescentTokens.ItemTitleStyle
             )
             Text(
                 text = "Build your personal music collection",
-                color = SpotifyTextSecondary,
-                fontSize = 12.sp
+                style = DeepDescentTokens.ItemSubtitleStyle.copy(fontSize = 12.sp)
             )
+        }
+    }
+}
+
+@Composable
+private fun LibraryCoverFlow(
+    items: List<Pair<Playlist, Boolean>>,
+    isVisible: Boolean,
+    onOpenPlaylist: (Playlist, Boolean) -> Unit
+) {
+    val reduceMotion = LocalReduceMotion.current
+    val motion3d = LocalMotion3DEnabled.current
+    val density = LocalDensity.current.density
+    val swayEnabled = !reduceMotion && motion3d
+    val clockMs = rememberDeepDescentClockMs(isVisible = isVisible, enabled = swayEnabled)
+    val swayT = if (swayEnabled) pingPongEased(clockMs, periodMs = 8000) else 0.5f
+    val groupRotY = if (swayEnabled) -18f + 36f * swayT else 0f
+
+    var centerIndex by remember(items.size) { mutableStateOf(0) }
+    val count = items.size
+    val accentTeal = DeepDescentTokens.AccentTeal
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(230.dp)
+            .graphicsLayer {
+                rotationY = groupRotY
+                cameraDistance = 14f * density
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        val slots = remember(count, centerIndex) {
+            when (count) {
+                1 -> listOf(0 to 0)
+                2 -> listOf(0 to 0, ((centerIndex + 1) % 2) to 1)
+                else -> listOf(
+                    ((centerIndex - 1 + count) % count) to -1,
+                    ((centerIndex + 1) % count) to 1,
+                    centerIndex to 0
+                )
+            }
+        }
+
+        for ((itemIdx, slot) in slots) {
+            val (playlist, isLiked) = items[itemIdx]
+            val isCenter = slot == 0
+            val offsetXDp = when (slot) {
+                -1 -> -120f
+                1 -> 120f
+                else -> 0f
+            }
+            val cardRotY = when (slot) {
+                -1 -> 48f
+                1 -> -48f
+                else -> 0f
+            }
+            val cardScale = if (isCenter) 1.06f else 0.86f
+            val cardZ = if (isCenter) 2f else 1f
+            val fallbackGrad = DeepDescentTokens.CoverGradients[(itemIdx + 4) % DeepDescentTokens.CoverGradients.size]
+            val coverUrl = playlist.coverPath ?: playlist.songs.firstOrNull { !it.artworkUrl.isNullOrBlank() }?.artworkUrl
+
+            Box(
+                modifier = Modifier
+                    .zIndex(cardZ)
+                    .size(width = 150.dp, height = 190.dp)
+                    .graphicsLayer {
+                        translationX = offsetXDp * density
+                        rotationY = cardRotY
+                        scaleX = cardScale
+                        scaleY = cardScale
+                        cameraDistance = 14f * density
+                    }
+                    .drawBehind {
+                        drawRoundRect(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    accentTeal.copy(alpha = 0.30f),
+                                    Color.Transparent
+                                ),
+                                center = center,
+                                radius = size.maxDimension * 0.65f
+                            ),
+                            cornerRadius = CornerRadius(24.dp.toPx(), 24.dp.toPx())
+                        )
+                    }
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(Brush.linearGradient(fallbackGrad))
+                    .border(1.dp, DeepDescentTokens.GlassBorderStrong, RoundedCornerShape(22.dp))
+                    .clickable {
+                        if (isCenter) {
+                            onOpenPlaylist(playlist, isLiked)
+                        } else {
+                            centerIndex = itemIdx
+                        }
+                    }
+            ) {
+                if (!coverUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = coverUrl,
+                        contentDescription = playlist.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    0.0f to Color.Transparent,
+                                    0.5f to Color(0x44000000),
+                                    1.0f to Color(0xCC03061A)
+                                )
+                            )
+                    )
+                }
+
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(14.dp)
+                ) {
+                    Text(
+                        text = playlist.name,
+                        fontFamily = SpaceGroteskFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                        color = DeepDescentTokens.TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = if (isLiked) "Heart tracks" else "${playlist.songs.size} tracks",
+                        fontFamily = InterFontFamily,
+                        fontSize = 12.sp,
+                        color = DeepDescentTokens.TextPrimary
+                    )
+                }
+            }
         }
     }
 }
@@ -1209,63 +1359,89 @@ private fun CreatePlaylistCard(onClick: () -> Unit) {
 @Composable
 private fun PlaylistRow(
     playlist: Playlist,
+    index: Int,
+    isVisible: Boolean,
     onOpen: (Playlist) -> Unit,
     onShare: (Playlist) -> Unit,
     onTogglePin: (Playlist) -> Unit,
     isPinned: Boolean
 ) {
+    val pillShape = RoundedCornerShape(DeepDescentTokens.RowPillRadius)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .padding(vertical = 4.dp)
+            .deepDescentSwim(index = index, isVisible = isVisible)
+            .height(56.dp)
+            .clip(pillShape)
+            .background(DeepDescentTokens.GlassFill)
+            .border(1.dp, DeepDescentTokens.GlassBorderSubtle, pillShape)
             .clickable { onOpen(playlist) }
-            .padding(vertical = 8.dp, horizontal = 4.dp),
+            .padding(start = 8.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        PlaylistArtwork(playlist)
-        Spacer(modifier = Modifier.width(14.dp))
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(Brush.linearGradient(DeepDescentTokens.CoverGradients[index % DeepDescentTokens.CoverGradients.size])),
+            contentAlignment = Alignment.Center
+        ) {
+            val coverUrl = playlist.coverPath ?: playlist.songs.firstOrNull { !it.artworkUrl.isNullOrBlank() }?.artworkUrl
+            if (!coverUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = coverUrl,
+                    contentDescription = playlist.name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Default.MusicNote,
+                    contentDescription = null,
+                    tint = DeepDescentTokens.TextPrimary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+        Spacer(modifier = Modifier.width(12.dp))
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = playlist.name,
-                color = SpotifyWhite,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
+                style = DeepDescentTokens.ItemTitleStyle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "Playlist • ${playlist.songs.size} tracks",
-                color = SpotifyTextSecondary,
-                fontSize = 13.sp
+                text = "${playlist.songs.size} tracks",
+                style = DeepDescentTokens.ItemSubtitleStyle,
+                maxLines = 1
             )
-            if (playlist.description.isNotBlank()) {
-                Text(
-                    text = playlist.description,
-                    color = SpotifyTextSecondary,
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
         }
 
-        IconButton(onClick = { onTogglePin(playlist) }) {
+        IconButton(onClick = { onTogglePin(playlist) }, modifier = Modifier.size(32.dp)) {
             Icon(
                 imageVector = Icons.Default.PushPin,
                 contentDescription = if (isPinned) "Unpin playlist" else "Pin playlist",
-                tint = if (isPinned) SpotifyGreen else SpotifyTextSecondary,
-                modifier = Modifier.size(19.dp)
+                tint = if (isPinned) DeepDescentTokens.AccentTeal else DeepDescentTokens.TextSubtext,
+                modifier = Modifier.size(17.dp)
             )
         }
-        IconButton(onClick = { onShare(playlist) }) {
+        IconButton(onClick = { onShare(playlist) }, modifier = Modifier.size(32.dp)) {
             Icon(
                 imageVector = Icons.Default.Share,
                 contentDescription = "Share playlist",
-                tint = SpotifyTextSecondary,
-                modifier = Modifier.size(19.dp)
+                tint = DeepDescentTokens.TextSubtext,
+                modifier = Modifier.size(17.dp)
             )
         }
+        Icon(
+            imageVector = Icons.Default.PlayArrow,
+            contentDescription = "Open playlist",
+            tint = DeepDescentTokens.TextPrimary,
+            modifier = Modifier.size(20.dp)
+        )
     }
 }
 

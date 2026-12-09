@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,6 +66,8 @@ import com.example.spotifly.data.playlist.PlaylistBackupManager
 import com.example.spotifly.model.PlaybackState
 import com.example.spotifly.model.Playlist
 import com.example.spotifly.model.Song
+import com.example.spotifly.theme.DeepDescentTokens
+import com.example.spotifly.theme.SpaceGroteskFontFamily
 import com.example.spotifly.theme.SpotifyBackground
 import com.example.spotifly.theme.SpotifyCard
 import com.example.spotifly.theme.SpotifyElevated
@@ -154,7 +157,7 @@ fun PlaylistDetailView(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(SpotifyBackground)
+            .background(DeepDescentTokens.DepthGradientBrush)
     ) {
         Row(
             modifier = Modifier
@@ -276,7 +279,8 @@ fun PlaylistDetailView(
 
                     Text(
                         text = playlist.name,
-                        color = SpotifyWhite,
+                        fontFamily = SpaceGroteskFontFamily,
+                        color = DeepDescentTokens.TextPrimary,
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -303,14 +307,14 @@ fun PlaylistDetailView(
                     ) {
                         Text(
                             text = playlist.description.ifBlank { "Add a description" },
-                            color = if (playlist.description.isBlank()) SpotifyGreen else SpotifyTextSecondary,
+                            color = if (playlist.description.isBlank()) DeepDescentTokens.AccentTeal else DeepDescentTokens.TextSubtext,
                             fontSize = 13.sp
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Icon(
                             imageVector = Icons.Default.Edit,
                             contentDescription = "Edit description",
-                            tint = if (playlist.description.isBlank()) SpotifyGreen else SpotifyTextSecondary,
+                            tint = if (playlist.description.isBlank()) DeepDescentTokens.AccentTeal else DeepDescentTokens.TextSubtext,
                             modifier = Modifier.size(14.dp)
                         )
                     }
@@ -322,20 +326,20 @@ fun PlaylistDetailView(
                             Button(
                                 onClick = { onPlayQueue(visibleSongs, 0) },
                                 enabled = visibleSongs.isNotEmpty(),
-                                colors = ButtonDefaults.buttonColors(containerColor = SpotifyGreen),
+                                colors = ButtonDefaults.buttonColors(containerColor = DeepDescentTokens.AccentViolet),
                                 shape = CircleShape,
                                 modifier = Modifier.height(48.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.PlayArrow,
                                     contentDescription = "Play All",
-                                    tint = SpotifyBlack,
+                                    tint = DeepDescentTokens.PlayIconDark,
                                     modifier = Modifier.size(24.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = "Play All",
-                                    color = SpotifyBlack,
+                                    color = DeepDescentTokens.PlayIconDark,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 15.sp
                                 )
@@ -345,7 +349,8 @@ fun PlaylistDetailView(
                                 onClick = onDownloadAll,
                                 modifier = Modifier
                                     .size(48.dp)
-                                    .background(SpotifyCard, CircleShape)
+                                    .background(DeepDescentTokens.GlassFill, CircleShape)
+                                    .border(1.dp, DeepDescentTokens.GlassBorderSubtle, CircleShape)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Download,

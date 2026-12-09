@@ -1,5 +1,6 @@
 package com.example.spotifly.ui.components
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,17 +19,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AllInclusive
 import androidx.compose.material.icons.filled.Animation
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.DataSaverOn
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Palette
@@ -39,31 +40,43 @@ import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.spotifly.BuildConfig
-import com.example.spotifly.theme.AccentTheme
-import com.example.spotifly.theme.AccentThemes
-import com.example.spotifly.theme.SpotifyCard
-import com.example.spotifly.theme.SpotifyDarkGray
-import com.example.spotifly.theme.SpotifyGreen
-import com.example.spotifly.theme.SpotifyOnAccent
-import com.example.spotifly.theme.SpotifyTextSecondary
-import com.example.spotifly.theme.SpotifyWhite
 import com.example.spotifly.model.StreamQuality
 import com.example.spotifly.model.ThemeMode
+import com.example.spotifly.theme.AccentTheme
+import com.example.spotifly.theme.AccentThemes
+import com.example.spotifly.theme.DeepDescentTokens
+import com.example.spotifly.theme.InterFontFamily
+import com.example.spotifly.theme.LocalMotion3DEnabled
+import com.example.spotifly.theme.LocalReduceMotion
+import com.example.spotifly.theme.SpaceGroteskFontFamily
 import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -90,6 +103,8 @@ fun SettingsSheet(
     onHideExplicitChanged: (Boolean) -> Unit = {},
     reduceMotion: Boolean = false,
     onReduceMotionChanged: (Boolean) -> Unit = {},
+    motion3dEffects: Boolean = true,
+    onMotion3dEffectsChanged: (Boolean) -> Unit = {},
     streamQuality: StreamQuality = StreamQuality.AUTO,
     onStreamQualitySelected: (StreamQuality) -> Unit = {},
     dataSaver: Boolean = false,
@@ -102,588 +117,650 @@ fun SettingsSheet(
     currentVersionName: String = BuildConfig.VERSION_NAME,
     updateStatusText: String? = null,
     isCheckingUpdate: Boolean = false,
-    onCheckForUpdates: () -> Unit = {}
+    onCheckForUpdates: () -> Unit = {},
+    maxDevUnlocked: Boolean = false,
+    onUnlockMaxDev: () -> Unit = {},
+    onOpenMaxDev: () -> Unit = {},
+    isVisible: Boolean = true
 ) {
-    Column(
+    var crossfadeSeconds by remember { mutableFloatStateOf(6f) }
+    var devTapCount by remember { mutableIntStateOf(0) }
+    var showPasswordDialog by remember { mutableStateOf(false) }
+
+    if (showPasswordDialog) {
+        MaxDevPasswordDialog(
+            onUnlocked = {
+                showPasswordDialog = false
+                devTapCount = 0
+                onUnlockMaxDev()
+                onOpenMaxDev()
+            },
+            onDismiss = {
+                showPasswordDialog = false
+                devTapCount = 0
+            }
+        )
+    }
+
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
-            .padding(bottom = 28.dp)
+            .background(DeepDescentTokens.DepthGradientBrush)
     ) {
-        // Drag handle
-        Box(
+        DeepDescentRays(height = 420.dp, alpha = 0.08f, isVisible = isVisible)
+        DeepDescentBubbles(isVisible = isVisible)
+
+        Column(
             modifier = Modifier
-                .width(40.dp)
-                .height(4.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(SpotifyCard)
-                .align(Alignment.CenterHorizontally)
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Text(
-            text = "Settings",
-            color = SpotifyWhite,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Bold
-        )
-
-        Spacer(modifier = Modifier.height(18.dp))
-
-        accountSection()
-
-        // Accent picker
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                imageVector = Icons.Default.Palette,
-                contentDescription = null,
-                tint = SpotifyGreen,
-                modifier = Modifier.size(22.dp)
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column {
-                Text(
-                    text = "Accent color",
-                    color = SpotifyWhite,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = currentAccent.name,
-                    color = SpotifyTextSecondary,
-                    fontSize = 12.sp
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.padding(start = 34.dp)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 16.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            AccentThemes.forEach { accent ->
-                val isSelected = accent.name == currentAccent.name
+            // Top bar: Back button + Title
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
                 Box(
                     modifier = Modifier
-                        .size(34.dp)
+                        .size(40.dp)
                         .clip(CircleShape)
-                        .background(accent.primary)
-                        .border(
-                            width = if (isSelected) 3.dp else 1.dp,
-                            color = if (isSelected) SpotifyWhite else SpotifyCard,
-                            shape = CircleShape
-                        )
-                        .clickable { onAccentSelected(accent) },
+                        .background(DeepDescentTokens.GlassFill)
+                        .border(1.dp, Color(0x667FE7F5), CircleShape)
+                        .clickable(onClick = onDismiss),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (isSelected) {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = "Selected",
-                            tint = Color.Black,
-                            modifier = Modifier.size(16.dp)
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        tint = DeepDescentTokens.TextPrimary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                Text(
+                    text = "Settings",
+                    style = DeepDescentTokens.ScreenTitleStyle,
+                    modifier = Modifier.clickable {
+                        if (maxDevUnlocked) {
+                            onOpenMaxDev()
+                        } else {
+                            devTapCount++
+                            if (devTapCount >= 5) {
+                                showPasswordDialog = true
+                            }
+                        }
+                    }
+                )
+            }
+
+            // 70dp 3D Cube rotating X and Y 0 -> 360 in 10s linear
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(110.dp)
+                    .clickable {
+                        if (maxDevUnlocked) {
+                            onOpenMaxDev()
+                        } else {
+                            devTapCount++
+                            if (devTapCount >= 5) {
+                                showPasswordDialog = true
+                            }
+                        }
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                DeepDescentCube(isVisible = isVisible)
+            }
+
+            if (!maxDevUnlocked && devTapCount in 2..4) {
+                Text(
+                    text = "${5 - devTapCount} taps away from Max-Dev Mode",
+                    style = DeepDescentTokens.DepthLabelStyle,
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                )
+            }
+
+            if (maxDevUnlocked) {
+                DeepSettingsNavRow(
+                    icon = Icons.Default.GraphicEq,
+                    title = "Max-Dev Lab",
+                    subtitle = "Slowed+Reverb, 8D Orbit, Live FFT, VibeRanker, HUD",
+                    onClick = onOpenMaxDev
+                )
+            }
+
+            // Primary Deep Descent Settings Rows (60dp high, 20dp radius)
+            DeepSettingsNavRow(
+                title = "Audio quality",
+                subtitle = streamQuality.label,
+                onClick = { onStreamQualitySelected(streamQuality.next()) }
+            )
+
+            DeepSettingsNavRow(
+                title = "Equalizer",
+                subtitle = "5-band EQ & audio effects",
+                onClick = onOpenAudioSettings
+            )
+
+            // Crossfade slider row
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(60.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(DeepDescentTokens.GlassFill)
+                    .border(1.dp, DeepDescentTokens.GlassBorderSubtle, RoundedCornerShape(20.dp))
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Column(modifier = Modifier.width(104.dp)) {
+                    Text(
+                        text = "Crossfade",
+                        style = DeepDescentTokens.ItemTitleStyle.copy(fontSize = 14.sp),
+                        maxLines = 1
+                    )
+                    Text(
+                        text = "${crossfadeSeconds.roundToInt()} seconds",
+                        style = DeepDescentTokens.ItemSubtitleStyle.copy(fontSize = 12.sp),
+                        maxLines = 1
+                    )
+                }
+                Slider(
+                    value = crossfadeSeconds,
+                    onValueChange = { crossfadeSeconds = it },
+                    valueRange = 0f..12f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = DeepDescentTokens.AccentTeal,
+                        activeTrackColor = DeepDescentTokens.AccentTeal,
+                        inactiveTrackColor = Color(0x33FFFFFF)
+                    ),
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            DeepSettingsToggleRow(
+                title = "Download on Wi-Fi only",
+                subtitle = "Save mobile data",
+                checked = dataSaver,
+                onCheckedChange = onDataSaverChanged
+            )
+
+            DeepSettingsToggleRow(
+                title = "3D motion effects",
+                subtitle = "Depth, tilt and bubbles",
+                checked = motion3dEffects,
+                onCheckedChange = onMotion3dEffectsChanged
+            )
+
+            DeepSettingsToggleRow(
+                title = "Reduce motion",
+                subtitle = "Freeze animations at start frame",
+                checked = reduceMotion,
+                onCheckedChange = onReduceMotionChanged
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            accountSection()
+
+            // Accent picker
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(DeepDescentTokens.GlassFill)
+                    .border(1.dp, DeepDescentTokens.GlassBorderSubtle, RoundedCornerShape(20.dp))
+                    .padding(14.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.Palette,
+                        contentDescription = null,
+                        tint = DeepDescentTokens.AccentTeal,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = "Accent color",
+                            style = DeepDescentTokens.ItemTitleStyle.copy(fontSize = 14.sp)
+                        )
+                        Text(
+                            text = currentAccent.name,
+                            style = DeepDescentTokens.ItemSubtitleStyle.copy(fontSize = 12.sp)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    AccentThemes.forEach { accent ->
+                        val isSelected = accent.name == currentAccent.name
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(accent.primary)
+                                .border(
+                                    width = if (isSelected) 2.5.dp else 1.dp,
+                                    color = if (isSelected) DeepDescentTokens.TextPrimary else DeepDescentTokens.GlassBorder,
+                                    shape = CircleShape
+                                )
+                                .clickable { onAccentSelected(accent) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (isSelected) {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = "Selected",
+                                    tint = Color.Black,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Theme mode
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(DeepDescentTokens.GlassFill)
+                    .border(1.dp, DeepDescentTokens.GlassBorderSubtle, RoundedCornerShape(20.dp))
+                    .padding(14.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.DarkMode,
+                        contentDescription = null,
+                        tint = DeepDescentTokens.AccentTeal,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = "Theme · ${themeMode.label}",
+                        style = DeepDescentTokens.ItemTitleStyle.copy(fontSize = 14.sp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ThemeMode.entries.forEach { mode ->
+                        DeepDescentChip(
+                            text = mode.label,
+                            selected = mode == themeMode,
+                            onClick = { onThemeModeSelected(mode) },
+                            horizontalPadding = 12.dp,
+                            verticalPadding = 6.dp,
+                            fontSizeSp = 12f
                         )
                     }
                 }
             }
-        }
 
-        Spacer(modifier = Modifier.height(20.dp))
-
-        // Theme mode
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                imageVector = Icons.Default.DarkMode,
-                contentDescription = null,
-                tint = SpotifyGreen,
-                modifier = Modifier.size(22.dp)
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column {
-                Text(
-                    text = "Theme",
-                    color = SpotifyWhite,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = themeMode.label,
-                    color = SpotifyTextSecondary,
-                    fontSize = 12.sp
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(start = 34.dp)
-        ) {
-            ThemeMode.entries.forEach { mode ->
-                OptionPill(
-                    label = mode.label,
-                    selected = mode == themeMode,
-                    onClick = { onThemeModeSelected(mode) }
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        // Autoplay toggle
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Default.AllInclusive,
-                contentDescription = null,
-                tint = SpotifyGreen,
-                modifier = Modifier.size(22.dp)
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Autoplay similar songs",
-                    color = SpotifyWhite,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = "Matches mood, energy and language, and queues the next track before this one ends",
-                    color = SpotifyTextSecondary,
-                    fontSize = 12.sp
-                )
-            }
-            Switch(
+            DeepSettingsToggleRow(
+                icon = Icons.Default.AllInclusive,
+                title = "Autoplay similar songs",
+                subtitle = "Queues next matching track automatically",
                 checked = autoplayEnabled,
-                onCheckedChange = onAutoplayChanged,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = Color.Black,
-                    checkedTrackColor = SpotifyGreen,
-                    uncheckedThumbColor = SpotifyTextSecondary,
-                    uncheckedTrackColor = SpotifyCard
-                )
+                onCheckedChange = onAutoplayChanged
             )
-        }
 
-        Spacer(modifier = Modifier.height(18.dp))
-
-        SettingsToggleRow(
-            icon = Icons.Default.VisibilityOff,
-            title = "Hide explicit content",
-            subtitle = "Filter explicit tracks out of the library and search",
-            checked = hideExplicit,
-            onCheckedChange = onHideExplicitChanged
-        )
-
-        Spacer(modifier = Modifier.height(18.dp))
-
-        SettingsToggleRow(
-            icon = Icons.Default.Animation,
-            title = "Reduce motion",
-            subtitle = "Use short fades (<=150ms) and disable breathing animations",
-            checked = reduceMotion,
-            onCheckedChange = onReduceMotionChanged
-        )
-
-        Spacer(modifier = Modifier.height(18.dp))
-
-        // Playback speed
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                imageVector = Icons.Default.Speed,
-                contentDescription = null,
-                tint = SpotifyGreen,
-                modifier = Modifier.size(22.dp)
+            DeepSettingsToggleRow(
+                icon = Icons.Default.VisibilityOff,
+                title = "Hide explicit content",
+                subtitle = "Filter explicit tracks in library and search",
+                checked = hideExplicit,
+                onCheckedChange = onHideExplicitChanged
             )
-            Spacer(modifier = Modifier.width(12.dp))
-            Text(
-                text = "Playback speed",
-                color = SpotifyWhite,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold
+
+            DeepSettingsToggleRow(
+                icon = Icons.Default.WifiOff,
+                title = "Offline mode",
+                subtitle = "Use downloaded music only",
+                checked = offlineMode,
+                onCheckedChange = onOfflineModeChanged
             )
-        }
 
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(start = 34.dp)
-        ) {
-            SPEED_OPTIONS.forEach { (speed, label) ->
-                val isSelected = kotlin.math.abs(speed - playbackSpeed) < 0.01f
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(if (isSelected) SpotifyGreen else SpotifyCard)
-                        .clickable { onSpeedSelected(speed) }
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
-                    contentAlignment = Alignment.Center
-                ) {
+            // Playback speed
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(DeepDescentTokens.GlassFill)
+                    .border(1.dp, DeepDescentTokens.GlassBorderSubtle, RoundedCornerShape(20.dp))
+                    .padding(14.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.Speed,
+                        contentDescription = null,
+                        tint = DeepDescentTokens.AccentTeal,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = label,
-                        color = if (isSelected) SpotifyOnAccent else SpotifyTextSecondary,
+                        text = "Playback speed",
+                        style = DeepDescentTokens.ItemTitleStyle.copy(fontSize = 14.sp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SPEED_OPTIONS.forEach { (speed, label) ->
+                        val isSelected = kotlin.math.abs(speed - playbackSpeed) < 0.01f
+                        DeepDescentChip(
+                            text = label,
+                            selected = isSelected,
+                            onClick = { onSpeedSelected(speed) },
+                            horizontalPadding = 10.dp,
+                            verticalPadding = 6.dp,
+                            fontSizeSp = 12f
+                        )
+                    }
+                }
+            }
+
+            DeepSettingsNavRow(
+                icon = Icons.Default.BarChart,
+                title = "Your listening",
+                subtitle = "Top tracks, artists and minutes played",
+                onClick = onOpenStats
+            )
+
+            DeepSettingsNavRow(
+                icon = Icons.Default.DownloadDone,
+                title = "Storage & Cache Dashboard",
+                subtitle = "$downloadedCount downloaded • ${formatBytes(downloadedBytes)} + ${formatBytes(cacheBytes)} cache",
+                onClick = onOpenStorageDashboard
+            )
+
+            DeepSettingsNavRow(
+                icon = Icons.Default.CleaningServices,
+                title = "Clear image cache",
+                subtitle = "${formatBytes(cacheBytes)} used by artwork",
+                onClick = onClearCache
+            )
+
+            DeepSettingsNavRow(
+                icon = Icons.Default.DeleteSweep,
+                title = "Clear search history",
+                subtitle = "Remove recent searches",
+                onClick = {
+                    onClearSearchHistory()
+                    onDismiss()
+                }
+            )
+
+            DeepSettingsNavRow(
+                icon = Icons.Default.History,
+                title = "Clear recently played",
+                subtitle = "Reset listening history",
+                onClick = {
+                    onClearRecentlyPlayed()
+                    onDismiss()
+                }
+            )
+
+            // App updates
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(60.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(DeepDescentTokens.GlassFill)
+                    .border(1.dp, DeepDescentTokens.GlassBorderSubtle, RoundedCornerShape(20.dp))
+                    .clickable(enabled = !isCheckingUpdate, onClick = onCheckForUpdates)
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Default.SystemUpdate,
+                    contentDescription = null,
+                    tint = DeepDescentTokens.AccentTeal,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Check for updates",
+                        style = DeepDescentTokens.ItemTitleStyle.copy(fontSize = 14.sp),
+                        maxLines = 1
+                    )
+                    Text(
+                        text = when {
+                            isCheckingUpdate -> "Checking for updates…"
+                            !updateStatusText.isNullOrBlank() -> updateStatusText
+                            else -> "Version $currentVersionName"
+                        },
+                        style = DeepDescentTokens.ItemSubtitleStyle.copy(fontSize = 12.sp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (isCheckingUpdate) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        color = DeepDescentTokens.AccentTeal,
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Text(
+                        text = "Check",
+                        fontFamily = InterFontFamily,
+                        color = DeepDescentTokens.AccentTeal,
                         fontSize = 13.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                        fontWeight = FontWeight.Bold
                     )
                 }
             }
+
+            DeepSettingsNavRow(
+                icon = Icons.Default.Info,
+                title = "About & legal",
+                subtitle = "Audio sources, local data, clean-room notes",
+                onClick = onOpenAbout
+            )
+
+            DeepSettingsNavRow(
+                icon = Icons.Default.GraphicEq,
+                title = "Discover & Onboarding Experience",
+                subtitle = "Explore the discovery screen",
+                onClick = onOpenDiscover
+            )
+        }
+    }
+}
+
+/**
+ * 70dp 3D Cube drawn with Canvas paths: 6 teal-outlined faces (2dp border, 12% teal fill),
+ * rotating on X and Y from 0 to 360 degrees in 10s linear forever, perspective ~600.
+ */
+@Composable
+private fun DeepDescentCube(isVisible: Boolean) {
+    val reduceMotion = LocalReduceMotion.current
+    val motion3d = LocalMotion3DEnabled.current
+    val enabled = !reduceMotion && motion3d
+    val clockMs = rememberDeepDescentClockMs(isVisible = isVisible, enabled = enabled)
+    val p = if (enabled) phaseFor(clockMs, periodMs = 10000) else 0f
+    val angleRad = (p * 2.0 * PI).toFloat()
+    val accentTeal = DeepDescentTokens.AccentTeal
+
+    Canvas(modifier = Modifier.size(96.dp)) {
+        val half = 35.dp.toPx() // 70dp cube -> half-side = 35dp
+        val perspective = 600f
+
+        val cosX = cos(angleRad)
+        val sinX = sin(angleRad)
+        val cosY = cos(angleRad)
+        val sinY = sin(angleRad)
+
+        data class Vec3(val x: Float, val y: Float, val z: Float)
+
+        val vertices = listOf(
+            Vec3(-half, -half, -half),
+            Vec3(half, -half, -half),
+            Vec3(half, half, -half),
+            Vec3(-half, half, -half),
+            Vec3(-half, -half, half),
+            Vec3(half, -half, half),
+            Vec3(half, half, half),
+            Vec3(-half, half, half)
+        ).map { v ->
+            // Rotate X then Rotate Y
+            val y1 = v.y * cosX - v.z * sinX
+            val z1 = v.y * sinX + v.z * cosX
+            val x2 = v.x * cosY + z1 * sinY
+            val z2 = -v.x * sinY + z1 * cosY
+            Vec3(x2, y1, z2)
         }
 
-        Spacer(modifier = Modifier.height(18.dp))
-
-        Text(
-            text = "Audio & listening",
-            color = SpotifyTextSecondary,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.sp
-        )
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        SettingsRow(
-            icon = Icons.Default.GraphicEq,
-            title = "Playback & equalizer",
-            subtitle = "Crossfade, skip silence, volume normalisation, 5-band EQ"
-        ) {
-            onOpenAudioSettings()
+        val faces = listOf(
+            listOf(4, 5, 6, 7), // front
+            listOf(0, 1, 2, 3), // back
+            listOf(1, 5, 6, 2), // right
+            listOf(0, 4, 7, 3), // left
+            listOf(3, 2, 6, 7), // bottom
+            listOf(0, 1, 5, 4)  // top
+        ).sortedBy { face ->
+            face.sumOf { vertices[it].z.toDouble() } / 4.0
         }
 
-        SettingsRow(
-            icon = Icons.Default.BarChart,
-            title = "Your listening",
-            subtitle = "Top tracks, top artists and minutes played on this device"
-        ) {
-            onOpenStats()
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val fillColor = accentTeal.copy(alpha = 0.12f)
+        val stroke = Stroke(width = 2.dp.toPx(), join = StrokeJoin.Round)
+
+        val path = Path()
+        for (face in faces) {
+            path.reset()
+            face.forEachIndexed { i, idx ->
+                val v = vertices[idx]
+                val scale = perspective / (perspective - v.z)
+                val sx = cx + v.x * scale
+                val sy = cy + v.y * scale
+                if (i == 0) path.moveTo(sx, sy) else path.lineTo(sx, sy)
+            }
+            path.close()
+            drawPath(path = path, color = fillColor)
+            drawPath(path = path, color = accentTeal, style = stroke)
         }
+    }
+}
 
-        Spacer(modifier = Modifier.height(18.dp))
-
-        Text(
-            text = "Data",
-            color = SpotifyTextSecondary,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.sp
-        )
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        SettingsToggleRow(
-            icon = Icons.Default.WifiOff,
-            title = "Offline mode",
-            subtitle = "Use only downloaded music and skip network requests",
-            checked = offlineMode,
-            onCheckedChange = onOfflineModeChanged
-        )
-
-        SettingsToggleRow(
-            icon = Icons.Default.DataSaverOn,
-            title = "Data saver",
-            subtitle = "Prefer smaller artwork and lower-quality streams",
-            checked = dataSaver,
-            onCheckedChange = onDataSaverChanged
-        )
-
-        SettingsValueRow(
-            icon = Icons.Default.HighQuality,
-            title = "Streaming quality",
-            subtitle = streamQuality.description,
-            value = streamQuality.label,
-            onClick = { onStreamQualitySelected(streamQuality.next()) }
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        SettingsRow(
-            icon = Icons.Default.DeleteSweep,
-            title = "Clear search history",
-            subtitle = "Remove all recent searches from this device"
-        ) {
-            onClearSearchHistory()
-            onDismiss()
-        }
-
-        SettingsRow(
-            icon = Icons.Default.History,
-            title = "Clear recently played",
-            subtitle = "Reset your listening history"
-        ) {
-            onClearRecentlyPlayed()
-            onDismiss()
-        }
-
-        // Storage readout & Granular Storage Dashboard entry
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(SpotifyDarkGray)
-                .clickable(onClick = onOpenStorageDashboard)
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+@Composable
+private fun DeepSettingsNavRow(
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    icon: ImageVector? = null
+) {
+    val shape = RoundedCornerShape(20.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(60.dp)
+            .clip(shape)
+            .background(DeepDescentTokens.GlassFill)
+            .border(1.dp, DeepDescentTokens.GlassBorderSubtle, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (icon != null) {
             Icon(
-                imageVector = Icons.Default.DownloadDone,
+                imageVector = icon,
                 contentDescription = null,
-                tint = SpotifyGreen,
+                tint = DeepDescentTokens.AccentTeal,
                 modifier = Modifier.size(20.dp)
             )
             Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Storage & Cache Dashboard",
-                    color = SpotifyWhite,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = "$downloadedCount downloaded • ${formatBytes(downloadedBytes)} + ${formatBytes(cacheBytes)} cache",
-                    color = SpotifyTextSecondary,
-                    fontSize = 12.sp
-                )
-            }
+        }
+        Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "Manage",
-                color = SpotifyGreen,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold
+                text = title,
+                style = DeepDescentTokens.ItemTitleStyle.copy(fontSize = 14.sp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitle,
+                style = DeepDescentTokens.ItemSubtitleStyle.copy(fontSize = 12.sp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
-
-        SettingsRow(
-            icon = Icons.Default.CleaningServices,
-            title = "Clear image cache",
-            subtitle = "${formatBytes(cacheBytes)} used by artwork thumbnails"
-        ) {
-            onClearCache()
-        }
-
-        Spacer(modifier = Modifier.height(18.dp))
-
-        // App updates
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .clickable(enabled = !isCheckingUpdate, onClick = onCheckForUpdates)
-                .padding(vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Default.SystemUpdate,
-                contentDescription = null,
-                tint = SpotifyGreen,
-                modifier = Modifier.size(22.dp)
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Check for updates",
-                    color = SpotifyWhite,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = when {
-                        isCheckingUpdate -> "Checking for updates…"
-                        !updateStatusText.isNullOrBlank() -> updateStatusText
-                        else -> "Version $currentVersionName"
-                    },
-                    color = SpotifyTextSecondary,
-                    fontSize = 12.sp
-                )
-            }
-            if (isCheckingUpdate) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(18.dp),
-                    color = SpotifyGreen,
-                    strokeWidth = 2.dp
-                )
-            } else {
-                Text(
-                    text = "Check",
-                    color = SpotifyGreen,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
-
-        // About
-        SettingsRow(
-            icon = Icons.Default.Info,
-            title = "About & legal",
-            subtitle = "Audio sources, local data, clean-room notes"
-        ) {
-            onOpenAbout()
-        }
-
-        Spacer(modifier = Modifier.height(18.dp))
-
-        // Discover Experience (Screen A from Reference Concept)
-        SettingsRow(
-            icon = Icons.Default.GraphicEq,
-            title = "Discover & Onboarding Experience",
-            subtitle = "Explore the cinematic music discovery screen"
-        ) {
-            onOpenDiscover()
-        }
-    }
-}
-
-@Composable
-private fun OptionPill(label: String, selected: Boolean, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(if (selected) SpotifyGreen else SpotifyCard)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 7.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = label,
-            color = if (selected) SpotifyOnAccent else SpotifyTextSecondary,
-            fontSize = 13.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = DeepDescentTokens.TextSubtext,
+            modifier = Modifier.size(20.dp)
         )
     }
 }
 
 @Composable
-private fun SettingsToggleRow(
-    icon: ImageVector,
+private fun DeepSettingsToggleRow(
     title: String,
     subtitle: String,
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
+    icon: ImageVector? = null
 ) {
+    val shape = RoundedCornerShape(20.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .height(60.dp)
+            .clip(shape)
+            .background(DeepDescentTokens.GlassFill)
+            .border(1.dp, DeepDescentTokens.GlassBorderSubtle, shape)
             .clickable { onCheckedChange(!checked) }
-            .padding(vertical = 8.dp),
+            .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = SpotifyGreen,
-            modifier = Modifier.size(22.dp)
-        )
-        Spacer(modifier = Modifier.width(12.dp))
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = DeepDescentTokens.AccentTeal,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+        }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                color = SpotifyWhite,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold
+                style = DeepDescentTokens.ItemTitleStyle.copy(fontSize = 14.sp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = subtitle,
-                color = SpotifyTextSecondary,
-                fontSize = 12.sp
+                style = DeepDescentTokens.ItemSubtitleStyle.copy(fontSize = 12.sp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = SpotifyOnAccent,
-                checkedTrackColor = SpotifyGreen,
-                uncheckedThumbColor = SpotifyTextSecondary,
-                uncheckedTrackColor = SpotifyCard
-            )
-        )
-    }
-}
-
-@Composable
-private fun SettingsValueRow(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    value: String,
-    onClick: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = SpotifyGreen,
-            modifier = Modifier.size(22.dp)
-        )
-        Spacer(modifier = Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                color = SpotifyWhite,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                text = subtitle,
-                color = SpotifyTextSecondary,
-                fontSize = 12.sp
-            )
-        }
-        Text(
-            text = value,
-            color = SpotifyGreen,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold
-        )
-    }
-}
-
-@Composable
-private fun SettingsRow(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = SpotifyGreen,
-            modifier = Modifier.size(22.dp)
-        )
-        Spacer(modifier = Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                color = SpotifyWhite,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                text = subtitle,
-                color = SpotifyTextSecondary,
-                fontSize = 12.sp
+        // 48 x 28dp pill toggle, teal when on
+        Box(
+            modifier = Modifier
+                .size(width = 48.dp, height = 28.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (checked) DeepDescentTokens.AccentTeal else Color(0x40FFFFFF))
+                .padding(3.dp),
+            contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(DeepDescentTokens.TextPrimary)
             )
         }
     }

@@ -142,6 +142,24 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
         .stateIn(viewModelScope, SharingStarted.Eagerly, userPreferences.accent)
 
     val reduceMotion: StateFlow<Boolean> = userPreferences.reduceMotion
+    val motion3dEffects: StateFlow<Boolean> = userPreferences.motion3dEffects
+    val maxDevUnlocked: StateFlow<Boolean> = userPreferences.maxDevUnlocked
+    val maxDevPitchSemitones: StateFlow<Float> = userPreferences.maxDevPitchSemitones
+    val maxDevSpatial8D: StateFlow<Boolean> = userPreferences.maxDevSpatial8D
+    val maxDevReverbEnabled: StateFlow<Boolean> = userPreferences.maxDevReverbEnabled
+    val maxDevAudioReactive: StateFlow<Boolean> = userPreferences.maxDevAudioReactive
+    val maxDevLyricOffsetMs: StateFlow<Long> = userPreferences.maxDevLyricOffsetMs
+    val maxDevAmbientMode: StateFlow<String> = userPreferences.maxDevAmbientMode
+    val maxDevAmbientVolume: StateFlow<Float> = userPreferences.maxDevAmbientVolume
+    val maxDevSecretPalette: StateFlow<String> = userPreferences.maxDevSecretPalette
+    val maxDevTelemetryHud: StateFlow<Boolean> = userPreferences.maxDevTelemetryHud
+    val lycOverlayEnabled: StateFlow<Boolean> = userPreferences.lycOverlayEnabled
+    val lycHomeOnly: StateFlow<Boolean> = userPreferences.lycHomeOnly
+    val lycSceneStyle: StateFlow<String> = userPreferences.lycSceneStyle
+    val lycShowSpectrum: StateFlow<Boolean> = userPreferences.lycShowSpectrum
+    val lycShowLyrics: StateFlow<Boolean> = userPreferences.lycShowLyrics
+    val lycHeightFraction: StateFlow<Float> = userPreferences.lycHeightFraction
+    val lycLockMode: StateFlow<String> = userPreferences.lycLockMode
 
     private val _localSongs = MutableStateFlow<List<Song>>(emptyList())
     val localSongs: StateFlow<List<Song>> = _localSongs.asStateFlow()
@@ -712,6 +730,47 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     fun setReduceMotion(enabled: Boolean) {
         userPreferences.setReduceMotion(enabled)
     }
+
+    fun setMotion3dEffects(enabled: Boolean) {
+        userPreferences.setMotion3dEffects(enabled)
+    }
+
+    fun setMaxDevUnlocked(unlocked: Boolean) {
+        userPreferences.setMaxDevUnlocked(unlocked)
+        if (!unlocked) {
+            musicController.setPlaybackPitch(0f)
+            musicController.setPlaybackSpeed(1f)
+            userPreferences.setMaxDevSpatial8D(false)
+            userPreferences.setMaxDevReverbEnabled(false)
+            userPreferences.setMaxDevAudioReactive(false)
+            userPreferences.setMaxDevAmbientMode("OFF")
+            userPreferences.setMaxDevTelemetryHud(false)
+            userPreferences.setMaxDevSecretPalette("DEFAULT")
+        }
+    }
+
+    fun setMaxDevPitchSemitones(semitones: Float) {
+        musicController.setPlaybackPitch(semitones)
+    }
+
+    fun setMaxDevSpatial8D(enabled: Boolean) = userPreferences.setMaxDevSpatial8D(enabled)
+    fun setMaxDevReverbEnabled(enabled: Boolean) = userPreferences.setMaxDevReverbEnabled(enabled)
+    fun setMaxDevAudioReactive(enabled: Boolean) = userPreferences.setMaxDevAudioReactive(enabled)
+    fun setMaxDevLyricOffsetMs(offsetMs: Long) = userPreferences.setMaxDevLyricOffsetMs(offsetMs)
+    fun setMaxDevAmbientMode(mode: String) = userPreferences.setMaxDevAmbientMode(mode)
+    fun setMaxDevAmbientVolume(volume: Float) = userPreferences.setMaxDevAmbientVolume(volume)
+    fun setMaxDevSecretPalette(palette: String) = userPreferences.setMaxDevSecretPalette(palette)
+    fun setMaxDevTelemetryHud(enabled: Boolean) = userPreferences.setMaxDevTelemetryHud(enabled)
+    fun setLycOverlayEnabled(enabled: Boolean) {
+        userPreferences.setLycOverlayEnabled(enabled)
+        com.example.spotifly.lycsync.DhwaniOverlayService.sync(getApplication(), userPreferences.maxDevUnlocked.value && enabled)
+    }
+    fun setLycHomeOnly(homeOnly: Boolean) = userPreferences.setLycHomeOnly(homeOnly)
+    fun setLycSceneStyle(style: String) = userPreferences.setLycSceneStyle(style)
+    fun setLycShowSpectrum(show: Boolean) = userPreferences.setLycShowSpectrum(show)
+    fun setLycShowLyrics(show: Boolean) = userPreferences.setLycShowLyrics(show)
+    fun setLycHeightFraction(fraction: Float) = userPreferences.setLycHeightFraction(fraction)
+    fun setLycLockMode(mode: String) = userPreferences.setLycLockMode(mode)
 
     fun clearRecentlyPlayed() {
         userPreferences.clearRecentlyPlayed()

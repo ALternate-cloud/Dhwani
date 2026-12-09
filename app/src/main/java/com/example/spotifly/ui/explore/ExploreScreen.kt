@@ -61,9 +61,13 @@ import com.example.spotifly.data.catalog.TrackMatching
 import com.example.spotifly.data.online.OnlineMusicService
 import com.example.spotifly.model.PlaybackState
 import com.example.spotifly.model.Song
+import com.example.spotifly.theme.DeepDescentTokens
 import com.example.spotifly.theme.DefaultAccentTheme
 import com.example.spotifly.theme.Glassmorphism
 import com.example.spotifly.theme.LocalReduceMotion
+import com.example.spotifly.theme.SpaceGroteskFontFamily
+import com.example.spotifly.ui.components.DeepDescentBubbles
+import com.example.spotifly.ui.components.DeepDescentRays
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
@@ -104,10 +108,17 @@ fun ExploreScreen(
         combined.filter { song ->
             val key = "${TrackMatching.normalizeTitle(song.title)}|${TrackMatching.normalizeArtist(song.artist)}"
             seenKeys.add(key) && song.id.isNotBlank()
-        }
+        }.shuffled()
     }
 
-    val listState = rememberLazyListState()
+    val startIndex = remember(exploreSongs.size) {
+        if (exploreSongs.isEmpty()) 0
+        else {
+            val mid = Int.MAX_VALUE / 2
+            mid - (mid % exploreSongs.size)
+        }
+    }
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = startIndex)
     val snapFlingBehavior = rememberSnapFlingBehavior(lazyListState = listState)
 
     val centerIndex by remember {
@@ -123,8 +134,10 @@ fun ExploreScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF0A0A0E))
+            .background(DeepDescentTokens.DepthGradientBrush)
     ) {
+        DeepDescentRays(height = 420.dp, alpha = 0.08f)
+        DeepDescentBubbles()
         // Subtle dark aurora glow behind the S-curve centre
         Box(
             modifier = Modifier
@@ -170,13 +183,14 @@ fun ExploreScreen(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = "Explore",
-                    color = Color.White,
+                    fontFamily = SpaceGroteskFontFamily,
+                    color = DeepDescentTokens.TextPrimary,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "${exploreSongs.size} tracks on deck",
-                    color = Color(0xB3FFFFFF),
+                    text = "Unlimited · ${exploreSongs.size} tracks in rotation",
+                    color = DeepDescentTokens.TextSubtext,
                     fontSize = 11.sp
                 )
             }
@@ -211,10 +225,12 @@ fun ExploreScreen(
                     contentPadding = PaddingValues(vertical = verticalPad),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    itemsIndexed(
-                        items = exploreSongs,
-                        key = { idx, s -> "explore_${s.id}_$idx" }
-                    ) { index, song ->
+                    items(
+                        count = Int.MAX_VALUE,
+                        key = { idx -> "explore_${idx}" }
+                    ) { index ->
+                        val songIndex = index % exploreSongs.size
+                        val song = exploreSongs[songIndex]
                         val isCentered = index == centerIndex
                         val isPlayingThis = playbackState.currentSong?.id == song.id && playbackState.isPlaying
 
@@ -310,7 +326,7 @@ fun ExploreScreen(
                                             color = if (isCentered) accentBright else Color(0x40FFFFFF),
                                             shape = CircleShape
                                         )
-                                        .clickable { onOpenPlayer(exploreSongs, index) },
+                                        .clickable { onOpenPlayer(exploreSongs, songIndex) },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     if (!song.artworkUrl.isNullOrEmpty()) {
@@ -383,7 +399,7 @@ fun ExploreScreen(
                                                         colors = listOf(accentBright, accentColor)
                                                     )
                                                 )
-                                                .clickable { onPlayInPlace(exploreSongs, index) },
+                                                .clickable { onPlayInPlace(exploreSongs, songIndex) },
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Icon(

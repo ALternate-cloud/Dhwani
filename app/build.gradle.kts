@@ -1,8 +1,26 @@
+import java.security.MessageDigest
+import java.util.Properties
+
 plugins {
   alias(libs.plugins.google.services)
   alias(libs.plugins.android.application)
   alias(libs.plugins.compose.compiler)
   alias(libs.plugins.kotlin.serialization)
+}
+
+val localProps = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) {
+        file.inputStream().use { load(it) }
+    }
+}
+val rawMaxDevPass = localProps.getProperty("MAX_DEV_PASSWORD", "").trim()
+val maxDevPassHash: String = if (rawMaxDevPass.isNotEmpty()) {
+    MessageDigest.getInstance("SHA-256")
+        .digest("dhwani-maxdev-v1:$rawMaxDevPass".toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }
+} else {
+    ""
 }
 
 android {
@@ -12,8 +30,9 @@ android {
         applicationId = "com.example.spotifly"
         minSdk = 24
         targetSdk = 36
-        versionCode = 10
-        versionName = "2.3.0"
+        versionCode = 15
+        versionName = "3.0.0-deep"
+        buildConfigField("String", "MAX_DEV_PASS_HASH", "\"$maxDevPassHash\"")
     }
 
     buildTypes {
