@@ -34,6 +34,7 @@ class AudioEffectsManager private constructor(context: Context) {
         }
         release()
         attachedSession = audioSessionId
+        MaxDevAudioEngine.getInstance().updatePlaybackState(audioSessionId, true)
 
         equalizer = runCatching { Equalizer(0, audioSessionId) }.getOrNull()
         bassBoost = runCatching { BassBoost(0, audioSessionId) }.getOrNull()

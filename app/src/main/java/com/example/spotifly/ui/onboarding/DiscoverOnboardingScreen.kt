@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -57,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.spotifly.data.online.OnlineMusicService
+import com.example.spotifly.theme.DeepDescentTokens
 import com.example.spotifly.theme.Glassmorphism
 import com.example.spotifly.theme.SpotifyBlack
 import com.example.spotifly.theme.SpotifyCard
@@ -64,6 +66,8 @@ import com.example.spotifly.theme.SpotifyGreen
 import com.example.spotifly.theme.SpotifyGreenBright
 import com.example.spotifly.theme.SpotifyTextSecondary
 import com.example.spotifly.theme.SpotifyWhite
+import com.example.spotifly.ui.components.DeepDescentBubbles
+import com.example.spotifly.ui.components.DeepDescentRays
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -80,6 +84,7 @@ import kotlin.math.sin
 fun DiscoverOnboardingScreen(
     onStartClick: () -> Unit,
     modifier: Modifier = Modifier,
+    pool: List<com.example.spotifly.model.Song> = OnlineMusicService.trendingHits,
     onBackClick: () -> Unit = onStartClick
 ) {
     var animationStarted by remember { mutableStateOf(false) }
@@ -104,12 +109,14 @@ fun DiscoverOnboardingScreen(
         label = "wavePhase"
     )
 
-    // Curated showcase tracks for the radial collage
-    val showcaseSongs = remember {
-        OnlineMusicService.trendingHits.take(5)
+    // Shuffle 5 tracks from the live pool each time Discover opens (or when tapped to refresh)
+    var refreshSeed by remember { mutableIntStateOf(0) }
+    val showcaseSongs = remember(pool, refreshSeed) {
+        val source = pool.ifEmpty { OnlineMusicService.trendingHits }
+        source.shuffled().take(5)
     }
 
-    val accent = SpotifyGreen
+    val accent = DeepDescentTokens.AccentTeal
 
     val cardGradients = remember {
         listOf(
@@ -124,8 +131,10 @@ fun DiscoverOnboardingScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF08080B))
+            .background(DeepDescentTokens.DepthGradientBrush)
     ) {
+        DeepDescentRays(height = 420.dp, alpha = 0.08f)
+        DeepDescentBubbles()
         // Atmospheric radial stage lighting
         Box(
             modifier = Modifier
@@ -222,6 +231,7 @@ fun DiscoverOnboardingScreen(
                             .clip(RoundedCornerShape(16.dp))
                             .background(Glassmorphism.darkGlassBrush)
                             .border(1.5.dp, Glassmorphism.specularBorderBrush, RoundedCornerShape(16.dp))
+                            .clickable { refreshSeed++ }
                             .rotate(currentAngleDeg * 0.35f)
                     ) {
                         if (!song.artworkUrl.isNullOrEmpty()) {
@@ -419,7 +429,7 @@ fun DiscoverOnboardingScreen(
                                     .clip(CircleShape)
                                     .background(
                                         Brush.radialGradient(
-                                            colors = listOf(SpotifyGreenBright, accent)
+                                            colors = listOf(DeepDescentTokens.AccentViolet, DeepDescentTokens.HomePlayViolet)
                                         )
                                     )
                                     .border(1.dp, Color(0x60FFFFFF), CircleShape)

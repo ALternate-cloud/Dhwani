@@ -205,8 +205,10 @@ class MusicController private constructor(private val context: Context) {
             RepeatMode.ALL -> Player.REPEAT_MODE_ALL
             RepeatMode.ONE -> Player.REPEAT_MODE_ONE
         }
-        if (kotlin.math.abs(prefs.playbackSpeedPref.value - 1.0f) > 0.01f) {
-            controller.setPlaybackSpeed(prefs.playbackSpeedPref.value)
+        val speed = prefs.playbackSpeedPref.value
+        val pitch = semitonesToPitch(prefs.maxDevPitchSemitones.value)
+        if (kotlin.math.abs(speed - 1.0f) > 0.01f || kotlin.math.abs(pitch - 1.0f) > 0.01f) {
+            controller.playbackParameters = PlaybackParameters(speed, pitch)
         }
         _playbackState.update {
             it.copy(
@@ -230,6 +232,14 @@ class MusicController private constructor(private val context: Context) {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 _playbackState.update { it.copy(isPlaying = isPlaying) }
                 WidgetStateStore.updatePlaying(context, isPlaying)
+                MaxDevAudioEngine.getInstance().updatePlaybackState(
+                    MaxDevAudioEngine.getInstance().audioSessionId.value,
+                    isPlaying
+                )
+                com.example.spotifly.lycsync.LycSyncBridge.updateFromPlayback(
+                    _playbackState.value,
+                    prefs.maxDevLyricOffsetMs.value
+                )
                 if (!isPlaying) {
                     // Leaving a fade half-applied would make the next resume silent
                     fadeJob?.cancel()
@@ -424,6 +434,10 @@ class MusicController private constructor(private val context: Context) {
                                 durationMs = if (dur > 0) dur else it.durationMs
                             )
                         }
+                        com.example.spotifly.lycsync.LycSyncBridge.updateFromPlayback(
+                            _playbackState.value,
+                            prefs.maxDevLyricOffsetMs.value
+                        )
                         maybeStartFadeOut(pos, dur)
                         maybePrefetchAutoplay(pos, dur)
                         if (_sleepAtEndOfTrack.value && dur > 0 && pos >= dur - 350) {
@@ -843,7 +857,8 @@ class MusicController private constructor(private val context: Context) {
 
     fun setPlaybackSpeed(speed: Float) {
         val clamped = speed.coerceIn(0.25f, 3.0f)
-        mediaController?.setPlaybackSpeed(clamped)
+        val pitch = semitonesToPitch(prefs.maxDevPitchSemitones.value)
+        mediaController?.playbackParameters = PlaybackParameters(clamped, pitch)
         _playbackState.update { it.copy(playbackSpeed = clamped) }
         if (_playbackState.value.currentSong?.isPodcast == true) {
             PlaybackTuning.setPodcastSpeed(clamped)
@@ -851,6 +866,17 @@ class MusicController private constructor(private val context: Context) {
             prefs.setPlaybackSpeed(clamped)
         }
     }
+
+    fun setPlaybackPitch(semitones: Float) {
+        val clampedSemi = semitones.coerceIn(-12f, 12f)
+        prefs.setMaxDevPitchSemitones(clampedSemi)
+        val speed = _playbackState.value.playbackSpeed.coerceIn(0.25f, 3.0f)
+        val pitch = semitonesToPitch(clampedSemi)
+        mediaController?.playbackParameters = PlaybackParameters(speed, pitch)
+    }
+
+    private fun semitonesToPitch(semitones: Float): Float =
+        Math.pow(2.0, semitones / 12.0).toFloat().coerceIn(0.5f, 2.0f)
 
     // ---- Sleep timer ----
 

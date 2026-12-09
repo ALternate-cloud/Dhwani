@@ -51,7 +51,11 @@ fun SpotiflyTheme(
     accent: AccentTheme = DefaultAccentTheme,
     darkTheme: Boolean = true,
     reduceMotion: Boolean = false,
+    motion3dEnabled: Boolean = true,
     lowPowerMode: Boolean = false,
+    lyricOffsetMs: Long = 0L,
+    secretPalette: String = "DEFAULT",
+    audioReactiveEnergy: Float = 0f,
     content: @Composable () -> Unit
 ) {
     val palette = if (darkTheme) DarkPalette else LightPalette
@@ -59,7 +63,11 @@ fun SpotiflyTheme(
         LocalAccentTheme provides accent,
         LocalSpotiflyPalette provides palette,
         LocalReduceMotion provides reduceMotion,
-        LocalLowPowerMode provides lowPowerMode
+        LocalMotion3DEnabled provides motion3dEnabled,
+        LocalLowPowerMode provides lowPowerMode,
+        LocalLyricOffsetMs provides lyricOffsetMs,
+        LocalSecretPalette provides secretPalette,
+        LocalAudioReactiveEnergy provides audioReactiveEnergy
     ) {
         MaterialTheme(
             colorScheme = spotiflyColorScheme(accent, palette),

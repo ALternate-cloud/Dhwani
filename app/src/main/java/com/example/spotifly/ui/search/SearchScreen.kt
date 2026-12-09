@@ -5,6 +5,7 @@ import android.speech.RecognizerIntent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,8 +29,26 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.TextStyle
+import com.example.spotifly.theme.DeepDescentTokens
+import com.example.spotifly.theme.InterFontFamily
+import com.example.spotifly.theme.LocalReduceMotion
+import com.example.spotifly.theme.SpaceGroteskFontFamily
+import com.example.spotifly.ui.components.DeepDescentBubbles
+import com.example.spotifly.ui.components.DeepDescentChip
+import com.example.spotifly.ui.components.DeepDescentEaseOut
+import com.example.spotifly.ui.components.DeepDescentRays
+import com.example.spotifly.ui.components.deepDescentBob
+import com.example.spotifly.ui.components.phaseFor
+import com.example.spotifly.ui.components.rememberDeepDescentClockMs
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Explore
@@ -144,6 +164,7 @@ fun SearchScreen(
     onRemoveSearchQuery: (String) -> Unit = {},
     onClearSearchHistory: () -> Unit = {},
     offlineMode: Boolean = false,
+    isVisible: Boolean = true,
     initialQuery: String? = null,
     onInitialQueryConsumed: () -> Unit = {},
 ) {
@@ -297,95 +318,165 @@ fun SearchScreen(
         }
     }
 
-    Column(
+    val reduceMotion = LocalReduceMotion.current
+    val sonarClockMs = rememberDeepDescentClockMs(isVisible = isVisible, enabled = !reduceMotion)
+    val accentTeal = DeepDescentTokens.AccentTeal
+
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .background(SpotifyBackground)
-            .padding(horizontal = 16.dp)
+            .background(DeepDescentTokens.DepthGradientBrush)
     ) {
-        Spacer(modifier = Modifier.height(20.dp))
+        DeepDescentRays(height = 420.dp, alpha = 0.08f, isVisible = isVisible)
+        DeepDescentBubbles(isVisible = isVisible)
 
-        Text(
-            text = "Search",
-            color = SpotifyWhite,
-            fontSize = 26.sp,
-            fontWeight = FontWeight.Bold
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 20.dp)
+        ) {
+            Spacer(modifier = Modifier.height(20.dp))
 
-        Spacer(modifier = Modifier.height(14.dp))
+            Text(
+                text = "Search",
+                style = DeepDescentTokens.ScreenTitleStyle
+            )
 
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = {
-                searchQuery = it
-                performSearch(it)
-            },
-            placeholder = {
-                Text(
-                    text = if (selectedFilter == "Lyrics") "Type a lyric phrase…" else "Songs, artists, or lyrics",
-                    color = SpotifyTextSecondary,
-                    fontSize = 14.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            },
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Default.Search,
-                    contentDescription = null,
-                    tint = SpotifyTextSecondary
-                )
-            },
-            trailingIcon = {
-                Row {
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Search bar with 3 Sonar outline pills behind it
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                // 3 Sonar pills: 1x1 -> 1.25x2.2, opacity 0.7 -> 0, 3s ease-out, staggered 1s
+                Canvas(modifier = Modifier.matchParentSize()) {
+                    val stroke = Stroke(width = 1.5.dp.toPx())
+                    val r = 26.dp.toPx()
+                    for (i in 0 until 3) {
+                        val p = if (reduceMotion) 0f else DeepDescentEaseOut.transform(
+                            phaseFor(sonarClockMs, periodMs = 3000, delayMs = i * 1000)
+                        )
+                        val alpha = if (reduceMotion) 0f else 0.70f * (1f - p)
+                        if (alpha <= 0.01f) continue
+                        val sx = 1f + 0.25f * p
+                        val sy = 1f + 1.20f * p
+                        val w = size.width * sx
+                        val h = size.height * sy
+                        drawRoundRect(
+                            color = accentTeal.copy(alpha = alpha),
+                            topLeft = Offset((size.width - w) / 2f, (size.height - h) / 2f),
+                            size = Size(w, h),
+                            cornerRadius = CornerRadius(r * sy, r * sy),
+                            style = stroke
+                        )
+                    }
+                }
+
+                // Pre-rendered teal glow + Search bar
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .drawBehind {
+                            drawRoundRect(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(
+                                        accentTeal.copy(alpha = 0.35f),
+                                        Color.Transparent
+                                    ),
+                                    center = center,
+                                    radius = size.maxDimension * 0.6f
+                                ),
+                                topLeft = Offset(-6.dp.toPx(), -6.dp.toPx()),
+                                size = Size(size.width + 12.dp.toPx(), size.height + 12.dp.toPx()),
+                                cornerRadius = CornerRadius(30.dp.toPx(), 30.dp.toPx())
+                            )
+                        }
+                        .clip(RoundedCornerShape(26.dp))
+                        .background(DeepDescentTokens.SearchBarBackground)
+                        .border(1.5.dp, DeepDescentTokens.AccentTeal, RoundedCornerShape(26.dp))
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = null,
+                        tint = DeepDescentTokens.AccentTeal,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Box(
+                        modifier = Modifier.weight(1f),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        if (searchQuery.isEmpty()) {
+                            Text(
+                                text = if (selectedFilter == "Lyrics") "Type a lyric phrase…" else "Search songs, artists, albums",
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 15.sp,
+                                color = DeepDescentTokens.TextSubtext.copy(alpha = 0.7f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        BasicTextField(
+                            value = searchQuery,
+                            onValueChange = {
+                                searchQuery = it
+                                performSearch(it)
+                            },
+                            singleLine = true,
+                            textStyle = TextStyle(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 15.sp,
+                                color = DeepDescentTokens.TextPrimary
+                            ),
+                            cursorBrush = SolidColor(DeepDescentTokens.AccentTeal),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(
+                                onSearch = {
+                                    if (searchQuery.isNotBlank()) {
+                                        onAddSearchQuery(searchQuery.trim())
+                                    }
+                                }
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                     if (searchQuery.isEmpty()) {
-                        IconButton(onClick = { launchVoiceSearch() }) {
+                        IconButton(onClick = { launchVoiceSearch() }, modifier = Modifier.size(32.dp)) {
                             Icon(
                                 imageVector = Icons.Default.Mic,
                                 contentDescription = "Voice search",
-                                tint = SpotifyGreen
+                                tint = DeepDescentTokens.AccentTeal,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     } else {
-                        IconButton(onClick = {
-                            searchQuery = ""
-                            trackResults = emptyList()
-                            albumResults = emptyList()
-                            artistResults = emptyList()
-                            lyricResults = emptyList()
-                        }) {
+                        IconButton(
+                            onClick = {
+                                searchQuery = ""
+                                trackResults = emptyList()
+                                albumResults = emptyList()
+                                artistResults = emptyList()
+                                lyricResults = emptyList()
+                            },
+                            modifier = Modifier.size(32.dp)
+                        ) {
                             Icon(
                                 imageVector = Icons.Default.Clear,
                                 contentDescription = "Clear",
-                                tint = SpotifyWhite
+                                tint = DeepDescentTokens.TextPrimary,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
                 }
-            },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(
-                onSearch = {
-                    if (searchQuery.isNotBlank()) {
-                        onAddSearchQuery(searchQuery.trim())
-                    }
-                }
-            ),
-            shape = RoundedCornerShape(28.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = Color(0x28FFFFFF),
-                unfocusedContainerColor = Color(0x1EFFFFFF),
-                focusedBorderColor = SpotifyGreen,
-                unfocusedBorderColor = Color(0x30FFFFFF),
-                focusedTextColor = SpotifyWhite,
-                unfocusedTextColor = SpotifyWhite
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .shadow(12.dp, RoundedCornerShape(28.dp), ambientColor = Color.Black)
-                .border(1.dp, Glassmorphism.specularBorderBrush, RoundedCornerShape(28.dp))
-        )
+            }
 
         if (suggestions.isNotEmpty()) {
             Spacer(modifier = Modifier.height(10.dp))
@@ -429,7 +520,7 @@ fun SearchScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Frosted Glass Category Filter Chips
+        // Deep Descent Category Filter Chips
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -438,32 +529,16 @@ fun SearchScreen(
         ) {
             filters.forEach { filter ->
                 val isSelected = selectedFilter == filter
-                Box(
-                    modifier = Modifier
-                        .shadow(if (isSelected) 8.dp else 2.dp, RoundedCornerShape(20.dp), ambientColor = if (isSelected) SpotifyGreen else Color.Transparent)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(if (isSelected) Glassmorphism.accentGlassBrush(SpotifyGreen) else Glassmorphism.subtleGlassFill)
-                        .border(
-                            1.2.dp,
-                            if (isSelected) Glassmorphism.accentGlassBorderBrush(SpotifyGreen) else Glassmorphism.specularBorderBrush,
-                            RoundedCornerShape(20.dp)
-                        )
-                        .clickable {
-                            selectedFilter = filter
-                            if (filter == "Lyrics" && searchQuery.isNotBlank() && lyricResults.isEmpty()) {
-                                performSearch(searchQuery, "Lyrics")
-                            }
+                DeepDescentChip(
+                    text = filter,
+                    selected = isSelected,
+                    onClick = {
+                        selectedFilter = filter
+                        if (filter == "Lyrics" && searchQuery.isNotBlank() && lyricResults.isEmpty()) {
+                            performSearch(searchQuery, "Lyrics")
                         }
-                        .padding(horizontal = 16.dp, vertical = 7.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = filter,
-                        color = if (isSelected) SpotifyGreenBright else SpotifyWhite,
-                        fontSize = 12.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                    )
-                }
+                    }
+                )
             }
         }
 
@@ -497,6 +572,7 @@ fun SearchScreen(
         if (searchQuery.isBlank()) {
             IdleSearchContent(
                 recentSearches = recentSearches,
+                isVisible = isVisible,
                 onQueryClick = { query ->
                     searchQuery = query
                     onAddSearchQuery(query)
@@ -569,11 +645,13 @@ fun SearchScreen(
             )
         }
     }
+    }
 }
 
 @Composable
 private fun IdleSearchContent(
     recentSearches: List<String>,
+    isVisible: Boolean = true,
     onQueryClick: (String) -> Unit,
     onRemoveSearchQuery: (String) -> Unit,
     onClearSearchHistory: () -> Unit,
@@ -591,18 +669,9 @@ private fun IdleSearchContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 14.dp)
-                    .shadow(14.dp, RoundedCornerShape(24.dp), ambientColor = SpotifyGreen)
                     .clip(RoundedCornerShape(24.dp))
-                    .background(
-                        Brush.horizontalGradient(
-                            colors = listOf(
-                                SpotifyGreen.copy(alpha = 0.28f),
-                                Color(0x28FFFFFF),
-                                Color(0x1EFFFFFF)
-                            )
-                        )
-                    )
-                    .border(1.dp, Glassmorphism.accentGlassBorderBrush(SpotifyGreen), RoundedCornerShape(24.dp))
+                    .background(DeepDescentTokens.GlassFill)
+                    .border(1.dp, DeepDescentTokens.GlassBorder, RoundedCornerShape(24.dp))
                     .clickable(onClick = onOpenExplore)
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -611,14 +680,14 @@ private fun IdleSearchContent(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(CircleShape)
-                        .background(SpotifyGreen.copy(alpha = 0.24f))
-                        .border(1.dp, SpotifyGreenBright.copy(alpha = 0.65f), CircleShape),
+                        .background(DeepDescentTokens.ChipSelectedFill)
+                        .border(1.dp, DeepDescentTokens.AccentTeal.copy(alpha = 0.65f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.Explore,
                         contentDescription = null,
-                        tint = SpotifyGreenBright,
+                        tint = DeepDescentTokens.AccentTeal,
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -626,21 +695,19 @@ private fun IdleSearchContent(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Explore",
-                        color = SpotifyWhite,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
+                        style = DeepDescentTokens.ItemTitleStyle.copy(fontSize = 16.sp)
                     )
                     Text(
                         text = "Spin the curved disc carousel",
-                        color = SpotifyTextSecondary,
-                        fontSize = 12.sp,
+                        style = DeepDescentTokens.ItemSubtitleStyle.copy(fontSize = 12.sp),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
                 Text(
                     text = "Open",
-                    color = SpotifyGreenBright,
+                    fontFamily = InterFontFamily,
+                    color = DeepDescentTokens.AccentTeal,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -656,78 +723,46 @@ private fun IdleSearchContent(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Recent searches",
-                        color = SpotifyWhite,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold
+                        text = "Recent dives",
+                        fontFamily = SpaceGroteskFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                        color = DeepDescentTokens.TextPrimary
                     )
                     TextButton(onClick = onClearSearchHistory) {
                         Text(
                             text = "Clear all",
-                            color = SpotifyTextSecondary,
-                            fontSize = 13.sp
+                            fontFamily = InterFontFamily,
+                            color = DeepDescentTokens.TextSubtext,
+                            fontSize = 12.sp
                         )
                     }
                 }
             }
 
-            items(recentSearches.take(6)) { query ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp)
-                        .shadow(4.dp, RoundedCornerShape(14.dp), ambientColor = Color.Black)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0x1AFFFFFF))
-                        .border(1.dp, Glassmorphism.specularBorderBrush, RoundedCornerShape(14.dp))
-                        .clickable { onQueryClick(query) }
-                        .padding(vertical = 10.dp, horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+            item {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(bottom = 16.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.History,
-                            contentDescription = null,
-                            tint = SpotifyTextSecondary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
+                    items(recentSearches.take(6)) { query ->
+                        DeepDescentChip(
                             text = query,
-                            color = SpotifyWhite,
-                            fontSize = 15.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
-                    IconButton(
-                        onClick = { onRemoveSearchQuery(query) },
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Clear,
-                            contentDescription = "Remove",
-                            tint = SpotifyTextSecondary,
-                            modifier = Modifier.size(16.dp)
+                            selected = false,
+                            onClick = { onQueryClick(query) }
                         )
                     }
                 }
             }
-
-            item { Spacer(modifier = Modifier.height(16.dp)) }
         }
 
         item {
             Text(
-                text = "Browse all",
-                color = SpotifyWhite,
-                fontSize = 18.sp,
+                text = "Dive into",
+                fontFamily = SpaceGroteskFontFamily,
                 fontWeight = FontWeight.Bold,
+                fontSize = 16.sp,
+                color = DeepDescentTokens.TextPrimary,
                 modifier = Modifier.padding(vertical = 10.dp)
             )
         }
@@ -782,10 +817,9 @@ private fun IdleSearchContent(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .shadow(16.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Glassmorphism.accentGlassBrush(SpotifyGreen, 0.22f))
-                    .border(1.2.dp, Glassmorphism.accentGlassBorderBrush(SpotifyGreen), RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(DeepDescentTokens.GlassFill)
+                    .border(1.dp, DeepDescentTokens.GlassBorder, RoundedCornerShape(20.dp))
                     .clickable { onTryLyricSearch("I'm working late cause I'm a singer") }
                     .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -793,62 +827,81 @@ private fun IdleSearchContent(
                 Icon(
                     imageVector = Icons.Default.FormatQuote,
                     contentDescription = null,
-                    tint = SpotifyGreenBright,
+                    tint = DeepDescentTokens.AccentTeal,
                     modifier = Modifier.size(26.dp)
                 )
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Search by Lyrics",
-                        color = SpotifyWhite,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
+                        style = DeepDescentTokens.ItemTitleStyle.copy(fontSize = 16.sp)
                     )
                     Text(
                         text = "Find songs by typing any memorable lyric phrase",
-                        color = SpotifyWhite.copy(alpha = 0.78f),
-                        fontSize = 12.sp
+                        style = DeepDescentTokens.ItemSubtitleStyle.copy(fontSize = 12.sp)
                     )
                 }
             }
             Spacer(modifier = Modifier.height(14.dp))
         }
 
-        // Browse All Frosted Glass Categories
-        items(categories.chunked(2)) { rowCategories ->
+        // Dive into 2-column genre tiles (168 x 92dp, gradient fill, vinyl-disc circle, Bob)
+        itemsIndexed(categories.chunked(2)) { rowIdx, rowCategories ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(bottom = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                for (category in rowCategories) {
+                rowCategories.forEachIndexed { colIdx, category ->
+                    val tileIdx = rowIdx * 2 + colIdx
+                    val gradColors = DeepDescentTokens.CoverGradients[tileIdx % DeepDescentTokens.CoverGradients.size]
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(88.dp)
-                            .shadow(12.dp, RoundedCornerShape(24.dp), ambientColor = category.color.copy(alpha = 0.35f))
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(
-                                Brush.linearGradient(
-                                    colors = listOf(
-                                        category.color.copy(alpha = 0.88f),
-                                        category.color.copy(alpha = 0.52f),
-                                        Color(0xFF14141E)
-                                    )
-                                )
+                            .height(92.dp)
+                            .deepDescentBob(
+                                index = tileIdx,
+                                isVisible = isVisible,
+                                delayStepMs = 700,
+                                yDeltaDp = 6f
                             )
-                            .border(1.2.dp, Glassmorphism.specularBorderBrush, RoundedCornerShape(24.dp))
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(Brush.linearGradient(gradColors))
+                            .border(1.dp, DeepDescentTokens.GlassBorder, RoundedCornerShape(20.dp))
                             .clickable { onQueryClick(category.title) }
-                            .padding(16.dp),
-                        contentAlignment = Alignment.CenterStart
                     ) {
                         Text(
                             text = category.title,
-                            color = SpotifyWhite,
+                            fontFamily = SpaceGroteskFontFamily,
+                            fontWeight = FontWeight.Bold,
                             fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold
+                            color = DeepDescentTokens.TextPrimary,
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(14.dp)
                         )
+
+                        // Vinyl-disc circle in bottom-right corner
+                        Canvas(
+                            modifier = Modifier
+                                .size(60.dp)
+                                .align(Alignment.BottomEnd)
+                                .offset(x = 14.dp, y = 14.dp)
+                        ) {
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    0.00f to Color.White.copy(alpha = 0.40f),
+                                    0.24f to Color.White.copy(alpha = 0.40f),
+                                    0.26f to Color.Black.copy(alpha = 0.35f),
+                                    1.00f to Color.Black.copy(alpha = 0.35f)
+                                )
+                            )
+                            drawCircle(
+                                color = Color.White.copy(alpha = 0.60f),
+                                style = Stroke(width = 2.dp.toPx())
+                            )
+                        }
                     }
                 }
                 if (rowCategories.size == 1) {

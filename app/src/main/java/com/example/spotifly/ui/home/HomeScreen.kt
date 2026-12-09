@@ -1,8 +1,5 @@
 package com.example.spotifly.ui.home
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -20,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -33,16 +31,13 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -53,16 +48,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -72,25 +70,30 @@ import com.example.spotifly.data.online.OnlineMusicService
 import com.example.spotifly.data.stats.ArtistStat
 import com.example.spotifly.model.Album
 import com.example.spotifly.model.Artist
-import com.example.spotifly.model.Playlist
 import com.example.spotifly.model.PlaybackState
+import com.example.spotifly.model.Playlist
 import com.example.spotifly.model.Song
-import com.example.spotifly.theme.Glassmorphism
+import com.example.spotifly.theme.DeepDescentTokens
+import com.example.spotifly.theme.InterFontFamily
+import com.example.spotifly.theme.LocalMotion3DEnabled
 import com.example.spotifly.theme.LocalReduceMotion
-import com.example.spotifly.theme.SpotifyBackground
-import com.example.spotifly.theme.SpotifyBlack
-import com.example.spotifly.theme.SpotifyCard
-import com.example.spotifly.theme.SpotifyElevated
-import com.example.spotifly.theme.SpotifyGreen
-import com.example.spotifly.theme.SpotifyGreenBright
-import com.example.spotifly.theme.SpotifyTextSecondary
-import com.example.spotifly.theme.SpotifyWhite
-import com.example.spotifly.ui.components.CurvedNeonPlayButton
-import com.example.spotifly.ui.components.EqualizerBars
-import com.example.spotifly.ui.components.TrackItem
+import com.example.spotifly.theme.SpaceGroteskFontFamily
+import com.example.spotifly.ui.components.DeepDescentBubbles
+import com.example.spotifly.ui.components.DeepDescentChip
+import com.example.spotifly.ui.components.DeepDescentEqBars
+import com.example.spotifly.ui.components.DeepDescentPlayButton
+import com.example.spotifly.ui.components.DeepDescentRays
+import com.example.spotifly.ui.components.DeepDescentSectionHeader
+import com.example.spotifly.ui.components.DeepDescentWarpRings
+import com.example.spotifly.ui.components.DefaultHomeBubbles
+import com.example.spotifly.ui.components.deepDescentBob
+import com.example.spotifly.ui.components.deepDescentSwim
+import com.example.spotifly.ui.components.pingPongEased
+import com.example.spotifly.ui.components.rememberDeepDescentClockMs
 import java.util.Calendar
+import kotlin.math.PI
+import kotlin.math.tan
 
-/** A heuristic mix derived from what the user actually played, not a model. */
 private data class Mix(
     val title: String,
     val subtitle: String,
@@ -111,6 +114,7 @@ fun HomeScreen(
     chartFeeds: List<ChartFeed> = emptyList(),
     isLoadingCharts: Boolean = false,
     offlineMode: Boolean = false,
+    isVisible: Boolean = true,
     onSongClick: (Song) -> Unit,
     onPlayQueue: (List<Song>, Int) -> Unit = { _, _ -> },
     onFavoriteClick: (Song) -> Unit,
@@ -142,8 +146,6 @@ fun HomeScreen(
         mutableStateOf(chartFeeds.firstOrNull()?.id ?: "curated")
     }
 
-    // "Made for you" mixes: one per artist the user keeps coming back to, built from
-    // their own history.
     val mixes = remember(recentlyPlayed) {
         recentlyPlayed
             .groupBy { it.artist.split(",").first().trim() }
@@ -159,10 +161,8 @@ fun HomeScreen(
             .take(6)
     }
 
-    val accent = SpotifyGreen
     val activeHeroSong = chartFeeds.firstOrNull()?.songs?.firstOrNull() ?: trendingHits.firstOrNull()
 
-    // Track duplicated artwork URLs across top artists so shared movie posters are never shown
     val duplicateArtistUrls = remember(topArtists) {
         topArtists.mapNotNull { it.artworkUrl?.takeIf(String::isNotBlank) }
             .groupingBy { it }
@@ -171,372 +171,228 @@ fun HomeScreen(
             .keys
     }
 
-    LazyColumn(
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .background(SpotifyBackground),
-        contentPadding = PaddingValues(bottom = 148.dp)
+            .background(DeepDescentTokens.DepthGradientBrush)
     ) {
-        // 1. Top Greeting & Profile Area (Screen B)
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                // User Profile & Greeting
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(46.dp)
-                            .shadow(12.dp, CircleShape, ambientColor = accent)
-                            .clip(CircleShape)
-                            .background(Color(0xFF161622))
-                            .border(2.dp, accent.copy(alpha = 0.8f), CircleShape)
-                            .border(4.dp, Color(0xFF101016), CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.MusicNote,
-                            contentDescription = "Profile",
-                            tint = accent,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
+        // Rays at the top + rising bubbles across the depth viewport
+        DeepDescentRays(
+            height = 560.dp,
+            alpha = 0.09f,
+            isVisible = isVisible
+        )
+        DeepDescentBubbles(
+            bubbles = DefaultHomeBubbles,
+            isVisible = isVisible
+        )
 
-                    Column {
-                        Text(
-                            text = "Welcome back,",
-                            color = SpotifyTextSecondary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Text(
-                            text = greeting,
-                            color = SpotifyWhite,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-
-                // Right Action Buttons: Frosted Glass Capsule Buttons (Screen A Discover, Stats, Settings)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    // Glass Discover Button
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(Color(0x24FFFFFF))
-                            .border(1.dp, Glassmorphism.specularBorderBrush, CircleShape)
-                            .clickable(onClick = onOpenDiscover),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.GraphicEq,
-                            contentDescription = "Discover",
-                            tint = accent,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-
-                    // Glass Stats Button
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(Color(0x24FFFFFF))
-                            .border(1.dp, Glassmorphism.specularBorderBrush, CircleShape)
-                            .clickable(onClick = onOpenStats),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.BarChart,
-                            contentDescription = "Your listening",
-                            tint = Color(0xDDFFFFFF),
-                            modifier = Modifier.size(19.dp)
-                        )
-                    }
-
-                    // Glass Settings Button
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(Color(0x24FFFFFF))
-                            .border(1.dp, Glassmorphism.specularBorderBrush, CircleShape)
-                            .clickable(onClick = onOpenSettings),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Settings,
-                            contentDescription = "Settings",
-                            tint = Color(0xDDFFFFFF),
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-            }
-        }
-
-        // 2. Category Tabs: Frosted Glass Capsule Chips (All, Popular, Trending, New Releases)
-        item {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.padding(bottom = 16.dp)
-            ) {
-                items(categories) { category ->
-                    val isSelected = category == selectedCategory
-                    Box(
-                        modifier = Modifier
-                            .shadow(if (isSelected) 8.dp else 2.dp, RoundedCornerShape(20.dp), ambientColor = if (isSelected) accent else Color.Transparent)
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(if (isSelected) Glassmorphism.accentGlassBrush(accent) else Glassmorphism.subtleGlassFill)
-                            .border(
-                                1.2.dp,
-                                if (isSelected) Glassmorphism.accentGlassBorderBrush(accent) else Glassmorphism.specularBorderBrush,
-                                RoundedCornerShape(20.dp)
-                            )
-                            .clickable { selectedCategory = category }
-                            .padding(horizontal = 18.dp, vertical = 8.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = category,
-                            color = if (isSelected) SpotifyGreenBright else SpotifyWhite,
-                            fontSize = 13.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                        )
-                    }
-                }
-            }
-        }
-
-        // 3. Featured Music Hero Card (Screen B)
-        if (activeHeroSong != null && (selectedCategory == "All" || selectedCategory == "Trending")) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(top = 18.dp, bottom = 148.dp)
+        ) {
+            // 1. Header: music-note circle (violet outline), "Welcome back," + greeting + actions
             item {
-                val activeHeroQueue = chartFeeds.firstOrNull()?.songs?.takeIf { it.isNotEmpty() } ?: trendingHits
-                val isFeaturedPlaying = playbackState.currentSong?.id == activeHeroSong.id && playbackState.isPlaying
-                StaggeredHomeEntrance(index = 0) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(46.dp)
+                                .clip(CircleShape)
+                                .border(2.dp, DeepDescentTokens.AccentViolet, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.MusicNote,
+                                contentDescription = "Profile",
+                                tint = DeepDescentTokens.AccentViolet,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Welcome back,",
+                                style = DeepDescentTokens.ItemSubtitleStyle,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = greeting,
+                                style = DeepDescentTokens.HeadingStyle,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        DeepHeaderActionButton(
+                            onClick = onOpenDiscover,
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Default.GraphicEq,
+                                    contentDescription = "Discover",
+                                    tint = DeepDescentTokens.ChipText,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        )
+                        DeepHeaderActionButton(
+                            onClick = onOpenStats,
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Default.BarChart,
+                                    contentDescription = "Your listening",
+                                    tint = DeepDescentTokens.ChipText,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        )
+                        DeepHeaderActionButton(
+                            onClick = onOpenSettings,
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Default.Settings,
+                                    contentDescription = "Settings",
+                                    tint = DeepDescentTokens.ChipText,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        )
+                    }
+                }
+            }
+
+            // 2. Filter chips with Bob animation
+            item {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    itemsIndexed(categories) { idx, category ->
+                        DeepDescentChip(
+                            text = category,
+                            selected = category == selectedCategory,
+                            onClick = { selectedCategory = category },
+                            modifier = Modifier.deepDescentBob(
+                                index = idx,
+                                isVisible = isVisible,
+                                durationMs = 5000,
+                                delayStepMs = 1000
+                            )
+                        )
+                    }
+                }
+            }
+
+            // 3. Hero "Top Trending": Jellyfish dome + warp rings + tentacles
+            if (activeHeroSong != null && (selectedCategory == "All" || selectedCategory == "Trending")) {
+                item {
+                    val activeHeroQueue = chartFeeds.firstOrNull()?.songs?.takeIf { it.isNotEmpty() } ?: trendingHits
+                    val isFeaturedPlaying = playbackState.currentSong?.id == activeHeroSong.id && playbackState.isPlaying
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 6.dp)
+                            .padding(horizontal = 20.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.TopCenter
                     ) {
-                        FeaturedMusicHeroCard(
+                        // 5 Warp rings behind the hero dome
+                        DeepDescentWarpRings(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(290.dp),
+                            isVisible = isVisible
+                        )
+
+                        JellyfishHeroDome(
                             song = activeHeroSong,
                             isPlaying = isFeaturedPlaying,
+                            isVisible = isVisible,
                             onClick = { onPlayQueue(activeHeroQueue, 0) }
                         )
                     }
                 }
             }
-        }
 
-        // 4. Global & Regional Top Charts Shelf (Track 2 Discovery)
-        if (!offlineMode && (chartFeeds.isNotEmpty() || isLoadingCharts)) {
-            item {
-                Spacer(modifier = Modifier.height(18.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.Public,
-                            contentDescription = null,
-                            tint = SpotifyGreenBright,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Global & Regional Charts",
-                            color = SpotifyWhite,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-
-                    if (isLoadingCharts) {
-                        CircularProgressIndicator(
-                            color = SpotifyGreenBright,
-                            strokeWidth = 2.dp,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    } else {
-                        IconButton(
-                            onClick = onRefreshCharts,
-                            modifier = Modifier.size(28.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Refresh,
-                                contentDescription = "Refresh charts",
-                                tint = SpotifyTextSecondary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (chartFeeds.isNotEmpty()) {
+            // 4. Global & Regional Charts — 20 M · SUNLIGHT ZONE
+            if (!offlineMode && (chartFeeds.isNotEmpty() || isLoadingCharts)) {
                 item {
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        // Subtle curved "river" backdrop behind chart cards
-                        Canvas(
-                            modifier = Modifier
-                                .matchParentSize()
-                        ) {
-                            val h = size.height
-                            val w = size.width
-                            val riverPath = Path().apply {
-                                moveTo(0f, h * 0.52f)
-                                cubicTo(
-                                    w * 0.30f, h * 0.18f,
-                                    w * 0.70f, h * 0.85f,
-                                    w, h * 0.42f
-                                )
-                            }
-                            drawPath(
-                                path = riverPath,
-                                brush = Brush.horizontalGradient(
-                                    colors = listOf(
-                                        accent.copy(alpha = 0.04f),
-                                        accent.copy(alpha = 0.14f),
-                                        accent.copy(alpha = 0.04f)
-                                    )
-                                ),
-                                style = Stroke(width = 42.dp.toPx(), cap = StrokeCap.Round)
-                            )
-                        }
-
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            itemsIndexed(chartFeeds, key = { _, it -> "chart_card_${it.id}" }) { idx, chart ->
-                                StaggeredHomeEntrance(index = idx + 1) {
-                                    TopChartCard(
-                                        chart = chart,
-                                        heroArtworkUrl = activeHeroSong?.artworkUrl,
-                                        onCardClick = { onOpenChart(chart) },
-                                        onPlayClick = {
-                                            if (chart.songs.isNotEmpty()) onPlayQueue(chart.songs, 0)
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // 5. Ranked Charts / Trending Section with Region Filter Pills
-        val activeChartFeed = chartFeeds.firstOrNull { it.id == selectedChartId } ?: chartFeeds.firstOrNull()
-        val rankedQueue = if (!offlineMode && activeChartFeed != null && selectedChartId != "curated") {
-            activeChartFeed.songs
-        } else {
-            trendingHits
-        }
-        val rankedHits = rankedQueue.take(5)
-
-        if (selectedCategory == "All" || selectedCategory == "Trending" || selectedCategory == "New Releases") {
-            item {
-                Spacer(modifier = Modifier.height(20.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = if (selectedCategory == "New Releases") "Rising Chart Hits" else "Trending Now",
-                        color = SpotifyWhite,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Spacer(modifier = Modifier.height(16.dp))
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Bottom
                     ) {
                         Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(Glassmorphism.accentGlassBrush(accent, 0.22f))
-                                .border(1.dp, Glassmorphism.accentGlassBorderBrush(accent), RoundedCornerShape(14.dp))
-                                .clickable(onClick = onOpenExplore)
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            modifier = Modifier.weight(1f, fill = false)
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Explore,
-                                contentDescription = "Explore",
-                                tint = SpotifyGreenBright,
-                                modifier = Modifier.size(13.dp)
-                            )
                             Text(
-                                text = "Explore",
-                                color = SpotifyGreenBright,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold
+                                text = "Global & Regional Charts",
+                                style = DeepDescentTokens.SectionTitleStyle,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
-                        }
-                        Text(
-                            text = "See all",
-                            color = accent,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.clickable {
-                                if (activeChartFeed != null) {
-                                    onOpenChart(activeChartFeed)
-                                } else {
-                                    selectedCategory = "Trending"
+                            Spacer(modifier = Modifier.width(6.dp))
+                            if (isLoadingCharts) {
+                                CircularProgressIndicator(
+                                    color = DeepDescentTokens.AccentTeal,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            } else {
+                                IconButton(
+                                    onClick = onRefreshCharts,
+                                    modifier = Modifier.size(24.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Refresh,
+                                        contentDescription = "Refresh charts",
+                                        tint = DeepDescentTokens.DepthLabelColor,
+                                        modifier = Modifier.size(16.dp)
+                                    )
                                 }
                             }
+                        }
+                        Text(
+                            text = "20 M · SUNLIGHT ZONE",
+                            style = DeepDescentTokens.DepthLabelStyle
                         )
                     }
                 }
 
-                if (!offlineMode && chartFeeds.isNotEmpty()) {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(bottom = 8.dp)
-                    ) {
-                        items(chartFeeds, key = { "region_${it.id}" }) { feed ->
-                            val pillSelected = selectedChartId == feed.id
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(if (pillSelected) Glassmorphism.accentGlassBrush(accent, 0.24f) else Glassmorphism.subtleGlassFill)
-                                    .border(
-                                        1.dp,
-                                        if (pillSelected) Glassmorphism.accentGlassBorderBrush(accent) else Glassmorphism.specularBorderBrush,
-                                        RoundedCornerShape(14.dp)
-                                    )
-                                    .clickable { selectedChartId = feed.id }
-                                    .padding(horizontal = 12.dp, vertical = 5.dp)
-                            ) {
-                                Text(
-                                    text = feed.title,
-                                    color = if (pillSelected) SpotifyGreenBright else SpotifyTextSecondary,
-                                    fontSize = 11.sp,
-                                    fontWeight = if (pillSelected) FontWeight.Bold else FontWeight.Medium
+                if (chartFeeds.isNotEmpty()) {
+                    item {
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(26.dp)
+                        ) {
+                            itemsIndexed(chartFeeds, key = { _, it -> "chart_porthole_${it.id}" }) { idx, chart ->
+                                PortholeChartCard(
+                                    chart = chart,
+                                    heroArtworkUrl = activeHeroSong?.artworkUrl,
+                                    index = idx,
+                                    isVisible = isVisible,
+                                    onCardClick = { onOpenChart(chart) },
+                                    onPlayClick = {
+                                        if (chart.songs.isNotEmpty()) onPlayQueue(chart.songs, 0)
+                                    }
                                 )
                             }
                         }
@@ -544,48 +400,140 @@ fun HomeScreen(
                 }
             }
 
-            itemsIndexed(rankedHits, key = { idx, s -> "ranked_${selectedChartId}_${s.id}_$idx" }) { index, song ->
-                TrendingRankedTrackRow(
-                    rank = index + 1,
-                    song = song,
-                    isPlaying = playbackState.currentSong?.id == song.id && playbackState.isPlaying,
-                    isFavorite = TrackMatching.isSongFavorited(song, favorites, favoriteSongs),
-                    onClick = { onPlayQueue(rankedQueue, index) },
-                    onFavoriteClick = { onFavoriteClick(song) }
-                )
+            // 5. Trending Now — 60 M · TWILIGHT ZONE
+            val activeChartFeed = chartFeeds.firstOrNull { it.id == selectedChartId } ?: chartFeeds.firstOrNull()
+            val rankedQueue = if (!offlineMode && activeChartFeed != null && selectedChartId != "curated") {
+                activeChartFeed.songs
+            } else {
+                trendingHits
             }
-        }
+            val rankedHits = rankedQueue.take(5)
 
-        // 6. Curated / Top Playlists with Artwork (Screen B)
-        if (selectedCategory == "All" || selectedCategory == "Popular") {
-            item {
-                Spacer(modifier = Modifier.height(24.dp))
-                SectionTitle("Top Playlists")
-            }
+            if (selectedCategory == "All" || selectedCategory == "Trending" || selectedCategory == "New Releases") {
+                item {
+                    Spacer(modifier = Modifier.height(22.dp))
+                    DeepDescentSectionHeader(
+                        title = if (selectedCategory == "New Releases") "Rising Chart Hits" else "Trending Now",
+                        depthLabel = "60 M · TWILIGHT ZONE",
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+                    )
 
-            item {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    if (playlists.isNotEmpty()) {
-                        items(playlists, key = { "pl_${it.id}" }) { playlist ->
-                            ModernPlaylistCard(
-                                playlist = playlist,
-                                onClick = {
-                                    if (playlist.songs.isNotEmpty()) onPlayQueue(playlist.songs, 0)
+                    if (!offlineMode && chartFeeds.isNotEmpty()) {
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(chartFeeds, key = { "region_${it.id}" }) { feed ->
+                                DeepDescentChip(
+                                    text = feed.title,
+                                    selected = selectedChartId == feed.id,
+                                    onClick = { selectedChartId = feed.id },
+                                    horizontalPadding = 12.dp,
+                                    verticalPadding = 6.dp,
+                                    fontSizeSp = 12f
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(DeepDescentTokens.GlassFill)
+                                    .border(1.dp, DeepDescentTokens.GlassBorder, RoundedCornerShape(14.dp))
+                                    .clickable(onClick = onOpenExplore)
+                                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Explore,
+                                    contentDescription = "Explore",
+                                    tint = DeepDescentTokens.AccentTeal,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = "Explore",
+                                    color = DeepDescentTokens.AccentTeal,
+                                    fontFamily = InterFontFamily,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                            Text(
+                                text = "See all",
+                                color = DeepDescentTokens.AccentTeal,
+                                fontFamily = InterFontFamily,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.clickable {
+                                    if (activeChartFeed != null) {
+                                        onOpenChart(activeChartFeed)
+                                    } else {
+                                        selectedCategory = "Trending"
+                                    }
                                 }
                             )
                         }
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                }
+
+                itemsIndexed(rankedHits, key = { idx, s -> "ranked_${selectedChartId}_${s.id}_$idx" }) { index, song ->
+                    TrendingRankedTrackRow(
+                        rank = index + 1,
+                        song = song,
+                        index = index,
+                        isPlaying = playbackState.currentSong?.id == song.id && playbackState.isPlaying,
+                        isFavorite = TrackMatching.isSongFavorited(song, favorites, favoriteSongs),
+                        isVisible = isVisible,
+                        onClick = { onPlayQueue(rankedQueue, index) },
+                        onFavoriteClick = { onFavoriteClick(song) }
+                    )
+                }
+            }
+
+            // 6. Top Playlists — 120 M
+            if (selectedCategory == "All" || selectedCategory == "Popular") {
+                item {
+                    Spacer(modifier = Modifier.height(24.dp))
+                    DeepDescentSectionHeader(
+                        title = "Top Playlists",
+                        depthLabel = "120 M",
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                    )
+                }
+
+                item {
+                    val displayPlaylists = if (playlists.isNotEmpty()) {
+                        playlists
                     } else {
-                        val showcasePlaylists = listOf(
+                        listOf(
                             Playlist(id = "curated_hits", name = "Today's Top Hits", songs = trendingHits.take(8)),
                             Playlist(id = "curated_chill", name = "Chill Vibes", songs = trendingHits.reversed().take(6)),
                             Playlist(id = "curated_workout", name = "Workout Energy", songs = trendingHits.shuffled().take(6))
                         )
-                        items(showcasePlaylists) { playlist ->
-                            ModernPlaylistCard(
+                    }
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        itemsIndexed(displayPlaylists, key = { _, it -> "pl_${it.id}" }) { idx, playlist ->
+                            DeepPlaylistCard(
                                 playlist = playlist,
+                                index = idx,
+                                isVisible = isVisible,
                                 onClick = {
                                     if (playlist.songs.isNotEmpty()) onPlayQueue(playlist.songs, 0)
                                 }
@@ -594,440 +542,530 @@ fun HomeScreen(
                     }
                 }
             }
-        }
 
-        // 7. Your Top Artists (opens Artist Profile & "Fans Also Like")
-        if (topArtists.isNotEmpty() && (selectedCategory == "All" || selectedCategory == "Popular")) {
-            item {
-                Spacer(modifier = Modifier.height(24.dp))
-                SectionTitle("Your Top Artists")
-            }
-            item {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    items(topArtists.take(10), key = { "top_art_${it.name}" }) { stat ->
-                        TopArtistCard(
-                            stat = stat,
-                            isDuplicatePoster = stat.artworkUrl != null && stat.artworkUrl in duplicateArtistUrls,
-                            onClick = {
-                                onOpenArtist(
-                                    Artist(
-                                        id = "artist_${stat.name.lowercase().trim()}",
-                                        name = stat.name,
-                                        artworkUrl = stat.artworkUrl
+            // 7. Your Top Artists — 300 M · MIDNIGHT ZONE
+            if (topArtists.isNotEmpty() && (selectedCategory == "All" || selectedCategory == "Popular")) {
+                item {
+                    Spacer(modifier = Modifier.height(24.dp))
+                    DeepDescentSectionHeader(
+                        title = "Your Top Artists",
+                        depthLabel = "300 M · MIDNIGHT ZONE",
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                    )
+                }
+                item {
+                    val topSlice = topArtists.take(10)
+                    val maxPlays = (topSlice.maxOfOrNull { it.plays } ?: 1).coerceAtLeast(1)
+                    val minPlays = (topSlice.minOfOrNull { it.plays } ?: 0)
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        itemsIndexed(topSlice, key = { _, it -> "top_art_${it.name}" }) { idx, stat ->
+                            val bubbleDiameter = when (idx) {
+                                0 -> 130.dp
+                                1 -> 112.dp
+                                2 -> 96.dp
+                                else -> {
+                                    val ratio = if (maxPlays > minPlays) {
+                                        (stat.plays - minPlays).toFloat() / (maxPlays - minPlays).toFloat()
+                                    } else 0.5f
+                                    (96f + ratio * 34f).dp
+                                }
+                            }
+                            TopArtistBubbleCard(
+                                stat = stat,
+                                index = idx,
+                                diameter = bubbleDiameter,
+                                isDuplicatePoster = stat.artworkUrl != null && stat.artworkUrl in duplicateArtistUrls,
+                                isVisible = isVisible,
+                                onClick = {
+                                    onOpenArtist(
+                                        Artist(
+                                            id = "artist_${stat.name.lowercase().trim()}",
+                                            name = stat.name,
+                                            artworkUrl = stat.artworkUrl
+                                        )
                                     )
-                                )
-                            }
-                        )
+                                }
+                            )
+                        }
                     }
                 }
             }
-        }
 
-        // 8. Jump back in: what the user actually played last
-        if (recentlyPlayed.isNotEmpty() && (selectedCategory == "All" || selectedCategory == "Popular")) {
+            // 8. Jump back in — 600 M
+            if (recentlyPlayed.isNotEmpty() && (selectedCategory == "All" || selectedCategory == "Popular")) {
+                item {
+                    Spacer(modifier = Modifier.height(24.dp))
+                    DeepDescentSectionHeader(
+                        title = "Jump back in",
+                        depthLabel = "600 M",
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                    )
+                }
+                item {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        itemsIndexed(recentlyPlayed.take(10), key = { _, it -> "recent_${it.id}" }) { idx, song ->
+                            DeepRecentTile(
+                                song = song,
+                                index = idx,
+                                isPlaying = playbackState.currentSong?.id == song.id && playbackState.isPlaying,
+                                isVisible = isVisible,
+                                onClick = { onSongClick(song) }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 9. Made for you — 1,000 M · ABYSS
+            if (mixes.isNotEmpty() && selectedCategory == "All") {
+                item {
+                    Spacer(modifier = Modifier.height(24.dp))
+                    DeepDescentSectionHeader(
+                        title = "Made for you",
+                        depthLabel = "1,000 M · ABYSS",
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                    )
+                }
+                item {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        itemsIndexed(mixes, key = { _, it -> "mix_${it.title}" }) { idx, mix ->
+                            DeepWideTile(
+                                title = mix.title,
+                                subtitle = mix.subtitle,
+                                artworkUrl = mix.artworkUrl,
+                                fallbackIndex = idx,
+                                index = idx,
+                                isVisible = isVisible,
+                                onClick = {
+                                    if (mix.songs.isNotEmpty()) onPlayQueue(mix.songs, 0)
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 10. Albums for you — 2,000 M
+            if (albums.isNotEmpty() && (selectedCategory == "All" || selectedCategory == "New Releases")) {
+                item {
+                    Spacer(modifier = Modifier.height(24.dp))
+                    DeepDescentSectionHeader(
+                        title = "Albums for you",
+                        depthLabel = "2,000 M",
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                    )
+                }
+                item {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        itemsIndexed(albums.take(12), key = { _, it -> "album_${it.id}" }) { idx, album ->
+                            DeepWideTile(
+                                title = album.title,
+                                subtitle = album.displayArtist,
+                                artworkUrl = album.artworkUrl,
+                                fallbackIndex = idx + 2,
+                                index = idx,
+                                isVisible = isVisible,
+                                onClick = { onOpenAlbum(album) }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 10b. Featured for You — SEABED
             item {
                 Spacer(modifier = Modifier.height(24.dp))
-                SectionTitle("Jump back in")
+                DeepDescentSectionHeader(
+                    title = "Featured for You",
+                    depthLabel = "SEABED",
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                )
             }
-            item {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    items(recentlyPlayed.take(10), key = { "recent_${it.id}" }) { song ->
-                        RecentCard(
-                            song = song,
-                            isPlaying = playbackState.currentSong?.id == song.id && playbackState.isPlaying,
-                            onClick = { onSongClick(song) }
-                        )
-                    }
-                }
-            }
-        }
 
-        // 9. Made for you mixes
-        if (mixes.isNotEmpty() && selectedCategory == "All") {
-            item {
-                Spacer(modifier = Modifier.height(24.dp))
-                SectionTitle("Made for you")
+            itemsIndexed(trendingHits, key = { idx, s -> "feat_${s.id}_$idx" }) { index, song ->
+                SeabedTrackRow(
+                    song = song,
+                    isPlaying = playbackState.currentSong?.id == song.id,
+                    isFavorite = TrackMatching.isSongFavorited(song, favorites, favoriteSongs),
+                    fallbackIndex = index,
+                    onClick = { onPlayQueue(trendingHits, index) },
+                    onFavoriteClick = { onFavoriteClick(song) },
+                    onMoreClick = { onTrackMoreClick(song) }
+                )
             }
-            item {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    items(mixes, key = { "mix_${it.title}" }) { mix ->
-                        MixCard(
-                            mix = mix,
-                            onClick = {
-                                if (mix.songs.isNotEmpty()) onPlayQueue(mix.songs, 0)
-                            }
-                        )
-                    }
-                }
-            }
-        }
-
-        // 10. Albums for you
-        if (albums.isNotEmpty() && (selectedCategory == "All" || selectedCategory == "New Releases")) {
-            item {
-                Spacer(modifier = Modifier.height(24.dp))
-                SectionTitle("Albums for you")
-            }
-            item {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    items(albums.take(12), key = { "album_${it.id}" }) { album ->
-                        AlbumTile(album = album, onClick = { onOpenAlbum(album) })
-                    }
-                }
-            }
-        }
-
-        // 11. All Recommended Tracks
-        item {
-            Spacer(modifier = Modifier.height(24.dp))
-            SectionTitle("Featured for You")
-        }
-
-        itemsIndexed(trendingHits, key = { idx, s -> "feat_${s.id}_$idx" }) { index, song ->
-            TrackItem(
-                song = song,
-                isPlaying = playbackState.currentSong?.id == song.id,
-                isFavorite = TrackMatching.isSongFavorited(song, favorites, favoriteSongs),
-                onClick = { onPlayQueue(trendingHits, index) },
-                onFavoriteClick = { onFavoriteClick(song) },
-                onMoreClick = { onTrackMoreClick(song) }
-            )
         }
     }
 }
 
 @Composable
-private fun StaggeredHomeEntrance(
-    index: Int,
-    content: @Composable () -> Unit
+private fun DeepHeaderActionButton(
+    onClick: () -> Unit,
+    icon: @Composable () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(38.dp)
+            .clip(CircleShape)
+            .background(DeepDescentTokens.GlassFill)
+            .border(1.dp, Color(0x667FE7F5), CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        icon()
+    }
+}
+
+/**
+ * Jellyfish Hero Dome (350 x 250dp, top corners 175dp) with 3D dome tilt,
+ * parallax inner layers, and 7 swaying tentacles below.
+ */
+@Composable
+private fun JellyfishHeroDome(
+    song: Song,
+    isPlaying: Boolean,
+    isVisible: Boolean,
+    onClick: () -> Unit
 ) {
     val reduceMotion = LocalReduceMotion.current
-    var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        if (!reduceMotion && index > 0) {
-            kotlinx.coroutines.delay((index.coerceAtMost(8) * 60).toLong())
-        }
-        visible = true
-    }
-    val animMs = if (reduceMotion) 120 else 350
-    val alpha by animateFloatAsState(
-        targetValue = if (visible) 1f else 0f,
-        animationSpec = tween(durationMillis = animMs, easing = FastOutSlowInEasing),
-        label = "homeEntranceAlpha"
-    )
-    val offsetY by animateFloatAsState(
-        targetValue = if (visible || reduceMotion) 0f else 16f,
-        animationSpec = tween(durationMillis = animMs, easing = FastOutSlowInEasing),
-        label = "homeEntranceRise"
-    )
-    Box(
-        modifier = Modifier.graphicsLayer {
-            this.alpha = alpha
-            this.translationY = offsetY * density
-        }
-    ) {
-        content()
-    }
-}
+    val motion3d = LocalMotion3DEnabled.current
+    val density = LocalDensity.current.density
 
-@Composable
-private fun TopChartCard(
-    chart: ChartFeed,
-    heroArtworkUrl: String? = null,
-    onCardClick: () -> Unit,
-    onPlayClick: () -> Unit
-) {
-    val accent = SpotifyGreen
-    // Avoid duplicating the hero artwork on the Global Top 25 / chart card
-    val distinctChartArt = remember(chart.id, chart.artworkUrl, heroArtworkUrl) {
-        val primary = chart.artworkUrl?.takeIf { it.isNotBlank() && it != heroArtworkUrl }
-        primary ?: chart.songs.firstOrNull { !it.artworkUrl.isNullOrBlank() && it.artworkUrl != heroArtworkUrl }?.artworkUrl
-    }
-    val displayArt = distinctChartArt ?: chart.artworkUrl
-    val isSameAsHero = !displayArt.isNullOrBlank() && displayArt == heroArtworkUrl
+    val domeClockMs = rememberDeepDescentClockMs(
+        isVisible = isVisible,
+        enabled = !reduceMotion && motion3d
+    )
+    val domeT = if (!reduceMotion && motion3d) pingPongEased(domeClockMs, 6000) else 0f
+    val rotX = if (!reduceMotion && motion3d) 8f - 13f * domeT else 0f
+    val rotY = if (!reduceMotion && motion3d) -12f + 24f * domeT else 0f
+    val domeScale = if (!reduceMotion && motion3d) 1f + 0.03f * domeT else 1f
+
+    val tentacleClockMs = rememberDeepDescentClockMs(
+        isVisible = isVisible,
+        enabled = !reduceMotion
+    )
+    val accentTeal = DeepDescentTokens.AccentTeal
+
+    val domeShape = RoundedCornerShape(
+        topStart = DeepDescentTokens.HeroDomeTopRadius,
+        topEnd = DeepDescentTokens.HeroDomeTopRadius,
+        bottomStart = DeepDescentTokens.HeroDomeBottomRadius,
+        bottomEnd = DeepDescentTokens.HeroDomeBottomRadius
+    )
 
     Column(
-        modifier = Modifier
-            .width(184.dp)
-            .shadow(16.dp, RoundedCornerShape(24.dp), ambientColor = Color.Black)
-            .clip(RoundedCornerShape(24.dp))
-            .background(Glassmorphism.darkGlassBrush)
-            .border(1.2.dp, Glassmorphism.specularBorderBrush, RoundedCornerShape(24.dp))
-            .clickable(onClick = onCardClick)
-            .padding(12.dp)
+        modifier = Modifier.widthIn(max = 350.dp).fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(132.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(Color(0xFF1A1A26))
-                .border(1.dp, Glassmorphism.specularBorderBrush, RoundedCornerShape(18.dp))
-        ) {
-            if (!displayArt.isNullOrBlank()) {
-                AsyncImage(
-                    model = displayArt,
-                    contentDescription = chart.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .then(
-                            if (isSameAsHero) {
-                                Modifier.graphicsLayer {
-                                    scaleX = 1.24f
-                                    scaleY = 1.24f
-                                    translationX = 18f
-                                    translationY = -14f
-                                }
-                            } else Modifier
+                .height(250.dp)
+                .drawBehind {
+                    // Pre-rendered teal outer glow
+                    drawRoundRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                accentTeal.copy(alpha = 0.30f),
+                                Color.Transparent
+                            ),
+                            center = center,
+                            radius = size.maxDimension * 0.72f
                         )
+                    )
+                }
+                .graphicsLayer {
+                    rotationX = rotX
+                    rotationY = rotY
+                    scaleX = domeScale
+                    scaleY = domeScale
+                    cameraDistance = 14f * density
+                }
+                .clip(domeShape)
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(Color(0xFFC9A27A), Color(0xFF5B3F2A))
+                    )
                 )
-            } else {
-                Icon(
-                    imageVector = Icons.Default.Public,
-                    contentDescription = null,
-                    tint = SpotifyGreenBright,
-                    modifier = Modifier
-                        .size(40.dp)
-                        .align(Alignment.Center)
+                .border(1.5.dp, DeepDescentTokens.GlassBorderStrong, domeShape)
+                .clickable(onClick = onClick)
+        ) {
+            if (!song.artworkUrl.isNullOrEmpty()) {
+                AsyncImage(
+                    model = song.artworkUrl,
+                    contentDescription = song.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
                 )
             }
 
-            // Dark scrim for readability (plus accent tint if fallback crop was used)
+            // Teal-to-dark gradient over cover art
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            colors = if (isSameAsHero) {
-                                listOf(accent.copy(alpha = 0.28f), Color(0x44000000), Color(0xCC08080E))
-                            } else {
-                                listOf(Color(0x55000000), Color.Transparent, Color(0xBB08080E))
-                            }
+                            0.0f to Color(0x475CF2D6),
+                            0.85f to Color(0xE60B1030),
+                            1.0f to Color(0xE60B1030)
                         )
                     )
             )
 
-            // Region badge top-left
-            Box(
+            // Chips layer (translateZ ~ 45 -> mid-high parallax)
+            Row(
                 modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(8.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0x990A0A12))
-                    .border(0.8.dp, Glassmorphism.accentGlassBorderBrush(accent), RoundedCornerShape(10.dp))
-                    .padding(horizontal = 7.dp, vertical = 2.dp)
+                    .align(Alignment.TopCenter)
+                    .padding(top = 66.dp)
+                    .graphicsLayer {
+                        translationX = rotY * 0.65f * density
+                        translationY = -rotX * 0.45f * density
+                    },
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                DeepDescentChip(
+                    text = "TOP TRENDING",
+                    selected = true,
+                    onClick = onClick,
+                    horizontalPadding = 10.dp,
+                    verticalPadding = 4.dp,
+                    fontSizeSp = 10f,
+                    letterSpacingSp = 1.0f
+                )
+                DeepDescentChip(
+                    text = "LOSSLESS",
+                    selected = false,
+                    onClick = onClick,
+                    horizontalPadding = 10.dp,
+                    verticalPadding = 4.dp,
+                    fontSizeSp = 10f,
+                    letterSpacingSp = 1.0f
+                )
+            }
+
+            // Title / artist / listeners layer (translateZ ~ 30 -> subtle parallax)
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 24.dp, end = 90.dp, bottom = 22.dp)
+                    .graphicsLayer {
+                        translationX = rotY * 0.35f * density
+                        translationY = -rotX * 0.25f * density
+                    }
             ) {
                 Text(
-                    text = chart.regionBadge,
-                    color = SpotifyGreenBright,
-                    fontSize = 9.sp,
+                    text = song.title,
+                    fontFamily = SpaceGroteskFontFamily,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.8.sp
+                    fontSize = 24.sp,
+                    color = DeepDescentTokens.TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = song.artist,
+                    style = DeepDescentTokens.ItemTitleStyle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "Over 12M+ monthly listeners",
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.Normal,
+                    fontSize = 12.sp,
+                    color = DeepDescentTokens.TextSubtext,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
-            // Play button bottom-right
-            Box(
+            // Play button layer (translateZ ~ 70 -> highest parallax) with Ripple
+            DeepDescentPlayButton(
+                onClick = onClick,
+                size = 54.dp,
+                iconSize = 20.dp,
+                violetColor = DeepDescentTokens.HomePlayViolet,
+                isPlaying = isPlaying,
+                showRipple = true,
+                isVisible = isVisible,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(8.dp)
-                    .size(34.dp)
-                    .shadow(8.dp, CircleShape, ambientColor = accent)
-                    .clip(CircleShape)
-                    .background(Brush.radialGradient(colors = listOf(SpotifyGreenBright, accent)))
-                    .border(0.8.dp, Color(0x70FFFFFF), CircleShape)
-                    .clickable(onClick = onPlayClick),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.PlayArrow,
-                    contentDescription = "Play chart",
-                    tint = SpotifyBlack,
-                    modifier = Modifier.size(19.dp)
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Text(
-            text = chart.title,
-            color = SpotifyWhite,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-
-        Spacer(modifier = Modifier.height(2.dp))
-
-        val previewArtists = chart.songs.take(2).joinToString(" • ") { it.title }
-        Text(
-            text = previewArtists.ifBlank { "${chart.songs.size} tracks" },
-            color = SpotifyTextSecondary,
-            fontSize = 11.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-@Composable
-private fun FeaturedMusicHeroCard(
-    song: Song,
-    isPlaying: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val accent = SpotifyGreen
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(212.dp)
-            .shadow(24.dp, RoundedCornerShape(36.dp), ambientColor = Color.Black)
-            .clip(RoundedCornerShape(36.dp))
-            .background(Glassmorphism.deepObsidianGlassBrush)
-            .border(1.2.dp, Glassmorphism.specularBorderBrush, RoundedCornerShape(36.dp))
-            .clickable(onClick = onClick)
-    ) {
-        if (!song.artworkUrl.isNullOrEmpty()) {
-            AsyncImage(
-                model = song.artworkUrl,
-                contentDescription = song.title,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
+                    .padding(end = 22.dp, bottom = 28.dp)
+                    .graphicsLayer {
+                        translationX = rotY * 1.0f * density
+                        translationY = -rotX * 0.65f * density
+                    }
             )
         }
 
-        // Dark gradient scrim
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0x20000000),
-                            Color(0x8808080E),
-                            Color(0xF208080E)
-                        )
-                    )
-                )
-        )
-
-        // Glassy specular light sheen across top edge
-        Box(
+        // 7 swaying tentacles directly beneath the dome
+        val tentacleHeights = remember { listOf(58.dp, 68.dp, 78.dp, 58.dp, 68.dp, 78.dp, 58.dp) }
+        Canvas(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(80.dp)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(Color(0x35FFFFFF), Color.Transparent)
-                    )
-                )
-        )
-
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(18.dp),
-            verticalArrangement = Arrangement.SpaceBetween
+                .padding(horizontal = 30.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Glassy Top Trending badge
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0x550A1A12))
-                        .border(1.dp, Glassmorphism.accentGlassBorderBrush(accent), RoundedCornerShape(12.dp))
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = "★ TOP TRENDING",
-                        color = accent,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp
-                    )
-                }
+            val count = tentacleHeights.size
+            val stepX = size.width / (count - 1).coerceAtLeast(1)
+            val w = 4.dp.toPx()
+            val maxSkew = tan(10.0 * PI / 180.0).toFloat()
 
-                // Frosted Lossless badge
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0x35FFFFFF))
-                        .border(1.dp, Glassmorphism.specularBorderBrush, RoundedCornerShape(12.dp))
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                ) {
-                    Text(
-                        text = "LOSSLESS",
-                        color = SpotifyWhite,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp
-                    )
-                }
-            }
+            for (i in 0 until count) {
+                val hPx = tentacleHeights[i].toPx()
+                val t = if (reduceMotion) 0f else pingPongEased(tentacleClockMs, 3000, delayMs = i * 450)
+                val skewFactor = if (reduceMotion) -maxSkew else (-maxSkew + 2f * maxSkew * t)
+                val xTop = i * stepX
+                val xBottom = xTop + hPx * skewFactor
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom
-            ) {
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 12.dp)
-                ) {
-                    Text(
-                        text = song.title,
-                        color = SpotifyWhite,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = song.artist,
-                        color = Color(0xFFD0D0DC),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "Over 12M+ monthly listeners",
-                        color = SpotifyTextSecondary,
-                        fontSize = 11.sp
-                    )
+                val path = Path().apply {
+                    moveTo(xTop - w / 2f, 0f)
+                    lineTo(xTop + w / 2f, 0f)
+                    lineTo(xBottom + w / 2f, hPx)
+                    lineTo(xBottom - w / 2f, hPx)
+                    close()
                 }
-
-                CurvedNeonPlayButton(
-                    isPlaying = isPlaying,
-                    isBuffering = false,
-                    onClick = onClick,
-                    size = 52.dp
+                drawPath(
+                    path = path,
+                    brush = Brush.verticalGradient(
+                        0.0f to accentTeal,
+                        1.0f to Color.Transparent,
+                        startY = 0f,
+                        endY = hPx
+                    )
                 )
             }
         }
+    }
+}
+
+/**
+ * Round porthole chart card (150dp, 7dp #4B6D86 rim, inner dark ring, teal outer glow).
+ * Swings rotationY -28deg to +28deg in 6s with forward push at midpoint.
+ */
+@Composable
+private fun PortholeChartCard(
+    chart: ChartFeed,
+    heroArtworkUrl: String?,
+    index: Int,
+    isVisible: Boolean,
+    onCardClick: () -> Unit,
+    onPlayClick: () -> Unit
+) {
+    val reduceMotion = LocalReduceMotion.current
+    val motion3d = LocalMotion3DEnabled.current
+    val density = LocalDensity.current.density
+    val enabled = !reduceMotion && motion3d
+    val clockMs = rememberDeepDescentClockMs(isVisible = isVisible, enabled = enabled)
+
+    val t = if (enabled) pingPongEased(clockMs, periodMs = 6000, delayMs = index * 800) else 0f
+    val rotY = if (enabled) -28f + 56f * t else 0f
+    val pushScale = if (enabled) 1f + 0.035f * t else 1f
+
+    val distinctChartArt = remember(chart.id, chart.artworkUrl, heroArtworkUrl) {
+        val primary = chart.artworkUrl?.takeIf { it.isNotBlank() && it != heroArtworkUrl }
+        primary ?: chart.songs.firstOrNull { !it.artworkUrl.isNullOrBlank() && it.artworkUrl != heroArtworkUrl }?.artworkUrl
+    }
+    val displayArt = distinctChartArt ?: chart.artworkUrl
+    val fallbackGrad = DeepDescentTokens.CoverGradients[index % DeepDescentTokens.CoverGradients.size]
+    val accentTeal = DeepDescentTokens.AccentTeal
+
+    Column(
+        modifier = Modifier
+            .width(150.dp)
+            .graphicsLayer {
+                rotationY = rotY
+                scaleX = pushScale
+                scaleY = pushScale
+                cameraDistance = 12f * density
+            }
+            .clickable(onClick = onCardClick),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .size(150.dp)
+                .drawBehind {
+                    // Teal outer glow
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                accentTeal.copy(alpha = 0.25f),
+                                Color.Transparent
+                            ),
+                            center = center,
+                            radius = size.minDimension * 0.65f
+                        )
+                    )
+                }
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(CircleShape)
+                    .background(Brush.linearGradient(fallbackGrad))
+                    .border(7.dp, DeepDescentTokens.PortholeRim, CircleShape)
+                    .padding(7.dp)
+                    .clip(CircleShape)
+                    .border(3.dp, DeepDescentTokens.PortholeInnerRing, CircleShape)
+            ) {
+                if (!displayArt.isNullOrBlank()) {
+                    AsyncImage(
+                        model = displayArt,
+                        contentDescription = chart.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.Public,
+                        contentDescription = null,
+                        tint = DeepDescentTokens.AccentTeal,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .align(Alignment.Center)
+                    )
+                }
+            }
+
+            DeepDescentPlayButton(
+                onClick = onPlayClick,
+                size = 40.dp,
+                iconSize = 18.dp,
+                violetColor = DeepDescentTokens.AccentViolet,
+                showRipple = false,
+                isVisible = isVisible,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(2.dp)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        DeepDescentChip(
+            text = chart.regionBadge.uppercase().ifBlank { chart.title.uppercase() },
+            selected = true,
+            onClick = onCardClick,
+            horizontalPadding = 12.dp,
+            verticalPadding = 4.dp,
+            fontSizeSp = 11f,
+            letterSpacingSp = 1.1f
+        )
     }
 }
 
@@ -1035,44 +1073,59 @@ private fun FeaturedMusicHeroCard(
 private fun TrendingRankedTrackRow(
     rank: Int,
     song: Song,
+    index: Int,
     isPlaying: Boolean,
     isFavorite: Boolean,
+    isVisible: Boolean,
     onClick: () -> Unit,
     onFavoriteClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val accent = SpotifyGreen
+    val pillShape = RoundedCornerShape(DeepDescentTokens.RowPillRadius)
+    val fallbackGrad = DeepDescentTokens.CoverGradients[index % DeepDescentTokens.CoverGradients.size]
+
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
-            .shadow(if (isPlaying) 8.dp else 2.dp, RoundedCornerShape(16.dp), ambientColor = if (isPlaying) accent.copy(alpha = 0.25f) else Color.Black)
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (isPlaying) Color(0x28FFFFFF) else Color(0x14FFFFFF))
+            .padding(horizontal = 20.dp, vertical = 4.dp)
+            .deepDescentSwim(index = index, isVisible = isVisible)
+            .height(56.dp)
+            .clip(pillShape)
+            .background(if (isPlaying) Color(0x1FFFFFFF) else DeepDescentTokens.GlassFill)
             .border(
-                1.dp,
-                if (isPlaying) Glassmorphism.accentGlassBorderBrush(accent) else Glassmorphism.specularBorderBrush,
-                RoundedCornerShape(16.dp)
+                width = 1.dp,
+                color = if (isPlaying) DeepDescentTokens.AccentTeal else DeepDescentTokens.GlassBorderSubtle,
+                shape = pillShape
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(start = 8.dp, end = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text(
-            text = String.format("%02d", rank),
-            color = if (isPlaying) accent else SpotifyTextSecondary,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.width(26.dp)
-        )
-
+        // Rank bubble
         Box(
             modifier = Modifier
-                .size(52.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Color(0xFF14141E))
-                .border(1.dp, Glassmorphism.specularBorderBrush, RoundedCornerShape(12.dp))
+                .size(34.dp)
+                .clip(CircleShape)
+                .border(1.5.dp, DeepDescentTokens.RankBubbleBorder, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = String.format("%02d", rank),
+                fontFamily = SpaceGroteskFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+                color = if (isPlaying) DeepDescentTokens.AccentTeal else DeepDescentTokens.TextPrimary
+            )
+        }
+
+        // 40dp art
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(Brush.linearGradient(fallbackGrad)),
+            contentAlignment = Alignment.Center
         ) {
             if (!song.artworkUrl.isNullOrEmpty()) {
                 AsyncImage(
@@ -1082,76 +1135,76 @@ private fun TrendingRankedTrackRow(
                     modifier = Modifier.fillMaxSize()
                 )
             } else {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Default.MusicNote,
-                        contentDescription = null,
-                        tint = SpotifyTextSecondary,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Default.MusicNote,
+                    contentDescription = null,
+                    tint = DeepDescentTokens.TextPrimary,
+                    modifier = Modifier.size(18.dp)
+                )
             }
         }
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = song.title,
-                color = if (isPlaying) accent else SpotifyWhite,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
+                style = DeepDescentTokens.ItemTitleStyle.copy(
+                    color = if (isPlaying) DeepDescentTokens.AccentTeal else DeepDescentTokens.TextPrimary
+                ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = song.artist,
-                color = SpotifyTextSecondary,
-                fontSize = 13.sp,
+                style = DeepDescentTokens.ItemSubtitleStyle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
 
         if (isPlaying) {
-            EqualizerBars(color = accent, isPlaying = true)
+            DeepDescentEqBars(isPlaying = true, isVisible = isVisible)
         }
 
         IconButton(
             onClick = onFavoriteClick,
-            modifier = Modifier.size(36.dp)
+            modifier = Modifier.size(32.dp)
         ) {
             Icon(
                 imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Outlined.FavoriteBorder,
                 contentDescription = "Favorite",
-                tint = if (isFavorite) accent else Color(0xB3FFFFFF),
-                modifier = Modifier.size(18.dp)
+                tint = if (isFavorite) DeepDescentTokens.AccentViolet else DeepDescentTokens.ChipText,
+                modifier = Modifier.size(20.dp)
             )
         }
     }
 }
 
 @Composable
-private fun ModernPlaylistCard(
+private fun DeepPlaylistCard(
     playlist: Playlist,
+    index: Int,
+    isVisible: Boolean,
     onClick: () -> Unit
 ) {
-    val accent = SpotifyGreen
+    val cardShape = RoundedCornerShape(DeepDescentTokens.CardRadius)
+    val fallbackGrad = DeepDescentTokens.CoverGradients[(index + 5) % DeepDescentTokens.CoverGradients.size]
+
     Column(
         modifier = Modifier
-            .width(148.dp)
-            .shadow(16.dp, RoundedCornerShape(18.dp), ambientColor = Color.Black)
-            .clip(RoundedCornerShape(18.dp))
-            .background(Glassmorphism.darkGlassBrush)
-            .border(1.2.dp, Glassmorphism.specularBorderBrush, RoundedCornerShape(18.dp))
+            .width(168.dp)
+            .deepDescentBob(index = index, isVisible = isVisible, delayStepMs = 2000)
+            .clip(cardShape)
+            .background(DeepDescentTokens.GlassCardFill)
+            .border(1.dp, DeepDescentTokens.GlassBorder, cardShape)
             .clickable(onClick = onClick)
             .padding(12.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(124.dp)
+                .fillMaxWidth()
+                .height(100.dp)
                 .clip(RoundedCornerShape(14.dp))
-                .background(Color(0xFF1E1E2A))
-                .border(1.dp, Glassmorphism.specularBorderBrush, RoundedCornerShape(14.dp)),
+                .background(Brush.linearGradient(fallbackGrad)),
             contentAlignment = Alignment.Center
         ) {
             val coverUrl = playlist.coverPath ?: playlist.songs.firstOrNull { it.artworkUrl != null }?.artworkUrl
@@ -1166,141 +1219,49 @@ private fun ModernPlaylistCard(
                 Icon(
                     imageVector = Icons.Default.MusicNote,
                     contentDescription = null,
-                    tint = accent,
-                    modifier = Modifier.size(40.dp)
+                    tint = DeepDescentTokens.TextPrimary,
+                    modifier = Modifier.size(34.dp)
                 )
             }
 
-            // Glass orb play button
-            Box(
+            DeepDescentPlayButton(
+                onClick = onClick,
+                size = 36.dp,
+                iconSize = 18.dp,
+                violetColor = DeepDescentTokens.AccentViolet,
+                showRipple = false,
+                isVisible = isVisible,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(6.dp)
-                    .size(32.dp)
-                    .shadow(8.dp, CircleShape, ambientColor = accent)
-                    .clip(CircleShape)
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(SpotifyGreenBright, accent)
-                        )
-                    )
-                    .border(0.8.dp, Color(0x60FFFFFF), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.PlayArrow,
-                    contentDescription = "Play",
-                    tint = SpotifyBlack,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
+            )
         }
 
         Spacer(modifier = Modifier.height(10.dp))
 
         Text(
             text = playlist.name,
-            color = SpotifyWhite,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Bold,
+            style = DeepDescentTokens.ItemTitleStyle,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-
-        Spacer(modifier = Modifier.height(2.dp))
-
         Text(
             text = "${playlist.songs.size} tracks",
-            color = SpotifyTextSecondary,
-            fontSize = 12.sp
+            style = DeepDescentTokens.ItemSubtitleStyle,
+            maxLines = 1
         )
     }
 }
 
 @Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text = text,
-        color = SpotifyWhite,
-        fontSize = 20.sp,
-        fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-    )
-}
-
-@Composable
-private fun MixCard(mix: Mix, onClick: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .width(140.dp)
-            .clickable(onClick = onClick)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(140.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(SpotifyElevated),
-            contentAlignment = Alignment.Center
-        ) {
-            if (!mix.artworkUrl.isNullOrEmpty()) {
-                AsyncImage(
-                    model = mix.artworkUrl,
-                    contentDescription = mix.title,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.Default.MusicNote,
-                    contentDescription = null,
-                    tint = SpotifyTextSecondary,
-                    modifier = Modifier.size(44.dp)
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .padding(8.dp)
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(SpotifyGreen)
-                    .align(Alignment.BottomEnd),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.PlayArrow,
-                    contentDescription = "Play mix",
-                    tint = SpotifyBlack,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = mix.title,
-            color = SpotifyWhite,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Text(
-            text = mix.subtitle,
-            color = SpotifyTextSecondary,
-            fontSize = 12.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-@Composable
-private fun TopArtistCard(
+private fun TopArtistBubbleCard(
     stat: ArtistStat,
-    isDuplicatePoster: Boolean = false,
+    index: Int,
+    diameter: Dp,
+    isDuplicatePoster: Boolean,
+    isVisible: Boolean,
     onClick: () -> Unit
 ) {
-    val accent = SpotifyGreen
-    val accentBright = SpotifyGreenBright
     var resolvedArtistPhoto by remember(stat.name) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(stat.name) {
@@ -1311,7 +1272,6 @@ private fun TopArtistCard(
         resolvedArtistPhoto = exact?.artworkUrl
     }
 
-    // Never show another artist's or a shared movie poster; fall back to generated initial-letter disc
     val displayImageUrl = resolvedArtistPhoto ?: if (!isDuplicatePoster) stat.artworkUrl else null
     val initials = remember(stat.name) {
         stat.name.trim()
@@ -1322,22 +1282,32 @@ private fun TopArtistCard(
             .ifBlank { "?" }
     }
 
+    val bubbleColors = listOf(Color(0xFF5B6FBF), Color(0xFFC77A52), Color(0xFF4C8F86))
+    val bubbleTone = bubbleColors[index % bubbleColors.size]
+    val durationMs = 5000 + (index % 3) * 1000 // Varied 5s, 6s, 7s
+
     Column(
         modifier = Modifier
-            .width(120.dp)
+            .width(diameter)
+            .deepDescentBob(
+                index = index,
+                isVisible = isVisible,
+                durationMs = durationMs,
+                delayStepMs = 1000
+            )
             .clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
             modifier = Modifier
-                .size(120.dp)
+                .size(diameter)
                 .clip(CircleShape)
                 .background(
                     Brush.radialGradient(
-                        colors = listOf(accentBright.copy(alpha = 0.85f), accent.copy(alpha = 0.55f), Color(0xFF141824))
+                        colors = listOf(bubbleTone, DeepDescentTokens.PortholeInnerRing)
                     )
                 )
-                .border(1.2.dp, Glassmorphism.specularBorderBrush, CircleShape),
+                .border(2.dp, DeepDescentTokens.GlassBorderStrong, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             if (!displayImageUrl.isNullOrEmpty()) {
@@ -1350,143 +1320,62 @@ private fun TopArtistCard(
             } else {
                 Text(
                     text = initials,
-                    color = Color.White,
-                    fontSize = 34.sp,
-                    fontWeight = FontWeight.Bold
+                    fontFamily = SpaceGroteskFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = (diameter.value * 0.25f).sp,
+                    color = Color.White
+                )
+            }
+
+            // Glass bubble highlight dot at top-left (30% x, 25% y)
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.55f),
+                    radius = size.minDimension * 0.08f,
+                    center = Offset(size.width * 0.30f, size.height * 0.25f)
                 )
             }
         }
+
         Spacer(modifier = Modifier.height(8.dp))
+
         Text(
             text = stat.name,
-            color = SpotifyWhite,
-            fontSize = 13.sp,
+            fontFamily = InterFontFamily,
             fontWeight = FontWeight.SemiBold,
+            fontSize = 13.sp,
+            color = DeepDescentTokens.TextPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
         Text(
             text = "${stat.plays} plays",
-            color = SpotifyTextSecondary,
-            fontSize = 11.sp
+            style = DeepDescentTokens.ItemSubtitleStyle,
+            maxLines = 1
         )
     }
 }
 
 @Composable
-private fun AlbumTile(album: Album, onClick: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .width(140.dp)
-            .clickable(onClick = onClick)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(140.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(SpotifyCard),
-            contentAlignment = Alignment.Center
-        ) {
-            if (!album.artworkUrl.isNullOrEmpty()) {
-                AsyncImage(
-                    model = album.artworkUrl,
-                    contentDescription = album.title,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.Default.MusicNote,
-                    contentDescription = null,
-                    tint = SpotifyTextSecondary,
-                    modifier = Modifier.size(44.dp)
-                )
-            }
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = album.title,
-            color = SpotifyWhite,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Text(
-            text = album.displayArtist,
-            color = SpotifyTextSecondary,
-            fontSize = 12.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-@Composable
-private fun PlaylistCard(playlist: Playlist, onClick: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .width(140.dp)
-            .clickable(onClick = onClick)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(140.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(SpotifyCard),
-            contentAlignment = Alignment.Center
-        ) {
-            val artwork = playlist.songs.firstOrNull()?.artworkUrl
-            if (!artwork.isNullOrEmpty()) {
-                AsyncImage(
-                    model = artwork,
-                    contentDescription = playlist.name,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.Default.MusicNote,
-                    contentDescription = null,
-                    tint = SpotifyTextSecondary,
-                    modifier = Modifier.size(44.dp)
-                )
-            }
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = playlist.name,
-            color = SpotifyWhite,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Text(
-            text = "${playlist.songs.size} songs",
-            color = SpotifyTextSecondary,
-            fontSize = 12.sp
-        )
-    }
-}
-
-@Composable
-private fun RecentCard(
+private fun DeepRecentTile(
     song: Song,
+    index: Int,
     isPlaying: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    isVisible: Boolean,
+    onClick: () -> Unit
 ) {
+    val fallbackGrad = DeepDescentTokens.CoverGradients[(index + 1) % DeepDescentTokens.CoverGradients.size]
     Column(
-        modifier = modifier
-            .width(120.dp)
+        modifier = Modifier
+            .width(104.dp)
+            .deepDescentBob(index = index, isVisible = isVisible)
             .clickable(onClick = onClick)
     ) {
         Box(
             modifier = Modifier
-                .size(120.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(SpotifyCard),
+                .size(104.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Brush.linearGradient(fallbackGrad)),
             contentAlignment = Alignment.Center
         ) {
             if (!song.artworkUrl.isNullOrEmpty()) {
@@ -1500,28 +1389,9 @@ private fun RecentCard(
                 Icon(
                     imageVector = Icons.Default.History,
                     contentDescription = null,
-                    tint = SpotifyTextSecondary,
-                    modifier = Modifier.size(36.dp)
+                    tint = DeepDescentTokens.TextPrimary,
+                    modifier = Modifier.size(32.dp)
                 )
-            }
-
-            if (isPlaying) {
-                Box(
-                    modifier = Modifier
-                        .padding(6.dp)
-                        .size(26.dp)
-                        .clip(CircleShape)
-                        .background(SpotifyGreen)
-                        .align(Alignment.BottomEnd),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.PlayArrow,
-                        contentDescription = null,
-                        tint = SpotifyBlack,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
             }
         }
 
@@ -1529,16 +1399,15 @@ private fun RecentCard(
 
         Text(
             text = song.title,
-            color = if (isPlaying) SpotifyGreen else SpotifyWhite,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
+            style = DeepDescentTokens.ItemTitleStyle.copy(
+                color = if (isPlaying) DeepDescentTokens.AccentTeal else DeepDescentTokens.TextPrimary
+            ),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
         Text(
             text = song.artist,
-            color = SpotifyTextSecondary,
-            fontSize = 11.sp,
+            style = DeepDescentTokens.ItemSubtitleStyle,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -1546,30 +1415,34 @@ private fun RecentCard(
 }
 
 @Composable
-private fun QuickPlayCard(
-    song: Song,
-    isPlaying: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+private fun DeepWideTile(
+    title: String,
+    subtitle: String,
+    artworkUrl: String?,
+    fallbackIndex: Int,
+    index: Int,
+    isVisible: Boolean,
+    onClick: () -> Unit
 ) {
-    Row(
-        modifier = modifier
-            .height(56.dp)
-            .clip(RoundedCornerShape(6.dp))
-            .background(SpotifyElevated)
-            .clickable(onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically
+    val fallbackGrad = DeepDescentTokens.CoverGradients[fallbackIndex % DeepDescentTokens.CoverGradients.size]
+    Column(
+        modifier = Modifier
+            .width(168.dp)
+            .deepDescentBob(index = index, isVisible = isVisible)
+            .clickable(onClick = onClick)
     ) {
         Box(
             modifier = Modifier
-                .size(56.dp)
-                .background(SpotifyCard),
+                .width(168.dp)
+                .height(110.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Brush.linearGradient(fallbackGrad)),
             contentAlignment = Alignment.Center
         ) {
-            if (!song.artworkUrl.isNullOrEmpty()) {
+            if (!artworkUrl.isNullOrEmpty()) {
                 AsyncImage(
-                    model = song.artworkUrl,
-                    contentDescription = song.title,
+                    model = artworkUrl,
+                    contentDescription = title,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop
                 )
@@ -1577,97 +1450,100 @@ private fun QuickPlayCard(
                 Icon(
                     imageVector = Icons.Default.MusicNote,
                     contentDescription = null,
-                    tint = SpotifyTextSecondary
+                    tint = DeepDescentTokens.TextPrimary,
+                    modifier = Modifier.size(34.dp)
                 )
             }
         }
 
-        Spacer(modifier = Modifier.width(10.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
         Text(
-            text = song.title,
-            color = if (isPlaying) SpotifyGreen else SpotifyWhite,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .weight(1f)
-                .padding(end = 8.dp)
+            text = title,
+            style = DeepDescentTokens.ItemTitleStyle,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = subtitle,
+            style = DeepDescentTokens.ItemSubtitleStyle,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
 
 @Composable
-private fun AlbumCard(
+private fun SeabedTrackRow(
     song: Song,
+    isPlaying: Boolean,
+    isFavorite: Boolean,
+    fallbackIndex: Int,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    onFavoriteClick: () -> Unit,
+    onMoreClick: () -> Unit
 ) {
-    Column(
-        modifier = modifier
-            .width(140.dp)
-            .clickable(onClick = onClick)
+    val fallbackGrad = DeepDescentTokens.CoverGradients[fallbackIndex % DeepDescentTokens.CoverGradients.size]
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 4.dp)
+            .height(56.dp)
+            .clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(140.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(SpotifyCard),
+                .size(52.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(Brush.linearGradient(fallbackGrad)),
             contentAlignment = Alignment.Center
         ) {
             if (!song.artworkUrl.isNullOrEmpty()) {
                 AsyncImage(
                     model = song.artworkUrl,
                     contentDescription = song.title,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
                 )
             } else {
                 Icon(
                     imageVector = Icons.Default.MusicNote,
                     contentDescription = null,
-                    tint = SpotifyTextSecondary,
-                    modifier = Modifier.size(48.dp)
-                )
-            }
-
-            // Green play button overlay badge
-            Box(
-                modifier = Modifier
-                    .padding(8.dp)
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(SpotifyGreen)
-                    .align(Alignment.BottomEnd),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.PlayArrow,
-                    contentDescription = "Play",
-                    tint = SpotifyBlack,
+                    tint = DeepDescentTokens.TextPrimary,
                     modifier = Modifier.size(22.dp)
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = song.title,
+                style = DeepDescentTokens.ItemTitleStyle.copy(
+                    color = if (isPlaying) DeepDescentTokens.AccentTeal else DeepDescentTokens.TextPrimary
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = song.artist,
+                style = DeepDescentTokens.ItemSubtitleStyle,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
 
-        Text(
-            text = song.title,
-            color = SpotifyWhite,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-
-        Text(
-            text = song.artist,
-            color = SpotifyTextSecondary,
-            fontSize = 12.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        IconButton(
+            onClick = onFavoriteClick,
+            modifier = Modifier.size(36.dp)
+        ) {
+            Icon(
+                imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Outlined.FavoriteBorder,
+                contentDescription = "Favorite",
+                tint = if (isFavorite) DeepDescentTokens.AccentViolet else DeepDescentTokens.ChipText,
+                modifier = Modifier.size(20.dp)
+            )
+        }
     }
 }

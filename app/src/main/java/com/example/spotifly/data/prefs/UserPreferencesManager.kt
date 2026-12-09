@@ -137,6 +137,62 @@ class UserPreferencesManager private constructor(context: Context) {
     private val _reduceMotion = MutableStateFlow(prefs.getBoolean(KEY_REDUCE_MOTION, false))
     val reduceMotion: StateFlow<Boolean> = _reduceMotion.asStateFlow()
 
+    private val _motion3dEffects = MutableStateFlow(prefs.getBoolean(KEY_MOTION_3D_EFFECTS, true))
+    val motion3dEffects: StateFlow<Boolean> = _motion3dEffects.asStateFlow()
+
+    // ---- Max-Dev Mode preferences ----
+    private val _maxDevUnlocked = MutableStateFlow(prefs.getBoolean(KEY_MAX_DEV_UNLOCKED, false))
+    val maxDevUnlocked: StateFlow<Boolean> = _maxDevUnlocked.asStateFlow()
+
+    private val _maxDevPitchSemitones = MutableStateFlow(prefs.getFloat(KEY_MAX_DEV_PITCH, 0f))
+    val maxDevPitchSemitones: StateFlow<Float> = _maxDevPitchSemitones.asStateFlow()
+
+    private val _maxDevSpatial8D = MutableStateFlow(prefs.getBoolean(KEY_MAX_DEV_SPATIAL_8D, false))
+    val maxDevSpatial8D: StateFlow<Boolean> = _maxDevSpatial8D.asStateFlow()
+
+    private val _maxDevReverbEnabled = MutableStateFlow(prefs.getBoolean(KEY_MAX_DEV_REVERB, false))
+    val maxDevReverbEnabled: StateFlow<Boolean> = _maxDevReverbEnabled.asStateFlow()
+
+    private val _maxDevAudioReactive = MutableStateFlow(prefs.getBoolean(KEY_MAX_DEV_AUDIO_REACTIVE, false))
+    val maxDevAudioReactive: StateFlow<Boolean> = _maxDevAudioReactive.asStateFlow()
+
+    private val _maxDevLyricOffsetMs = MutableStateFlow(prefs.getLong(KEY_MAX_DEV_LYRIC_OFFSET_MS, 0L))
+    val maxDevLyricOffsetMs: StateFlow<Long> = _maxDevLyricOffsetMs.asStateFlow()
+
+    private val _maxDevAmbientMode = MutableStateFlow(prefs.getString(KEY_MAX_DEV_AMBIENT_MODE, "OFF") ?: "OFF")
+    val maxDevAmbientMode: StateFlow<String> = _maxDevAmbientMode.asStateFlow()
+
+    private val _maxDevAmbientVolume = MutableStateFlow(prefs.getFloat(KEY_MAX_DEV_AMBIENT_VOL, 0.35f))
+    val maxDevAmbientVolume: StateFlow<Float> = _maxDevAmbientVolume.asStateFlow()
+
+    private val _maxDevSecretPalette = MutableStateFlow(prefs.getString(KEY_MAX_DEV_PALETTE, "DEFAULT") ?: "DEFAULT")
+    val maxDevSecretPalette: StateFlow<String> = _maxDevSecretPalette.asStateFlow()
+
+    private val _maxDevTelemetryHud = MutableStateFlow(prefs.getBoolean(KEY_MAX_DEV_TELEMETRY_HUD, false))
+    val maxDevTelemetryHud: StateFlow<Boolean> = _maxDevTelemetryHud.asStateFlow()
+
+    // ---- LycSync Wallpaper-Independent Overlay & Lock-Screen ----
+    private val _lycOverlayEnabled = MutableStateFlow(prefs.getBoolean(KEY_LYC_OVERLAY_ENABLED, false))
+    val lycOverlayEnabled: StateFlow<Boolean> = _lycOverlayEnabled.asStateFlow()
+
+    private val _lycHomeOnly = MutableStateFlow(prefs.getBoolean(KEY_LYC_HOME_ONLY, true))
+    val lycHomeOnly: StateFlow<Boolean> = _lycHomeOnly.asStateFlow()
+
+    private val _lycSceneStyle = MutableStateFlow(prefs.getString(KEY_LYC_SCENE_STYLE, "rain") ?: "rain")
+    val lycSceneStyle: StateFlow<String> = _lycSceneStyle.asStateFlow()
+
+    private val _lycShowSpectrum = MutableStateFlow(prefs.getBoolean(KEY_LYC_SHOW_SPECTRUM, true))
+    val lycShowSpectrum: StateFlow<Boolean> = _lycShowSpectrum.asStateFlow()
+
+    private val _lycShowLyrics = MutableStateFlow(prefs.getBoolean(KEY_LYC_SHOW_LYRICS, true))
+    val lycShowLyrics: StateFlow<Boolean> = _lycShowLyrics.asStateFlow()
+
+    private val _lycHeightFraction = MutableStateFlow(prefs.getFloat(KEY_LYC_HEIGHT_FRACTION, 0.54f))
+    val lycHeightFraction: StateFlow<Float> = _lycHeightFraction.asStateFlow()
+
+    private val _lycLockMode = MutableStateFlow(prefs.getString(KEY_LYC_LOCK_MODE, "notification") ?: "notification")
+    val lycLockMode: StateFlow<String> = _lycLockMode.asStateFlow()
+
     /** Playlists the user pinned to the top of the library, in pin order. */
     private val _pinnedPlaylistIds = MutableStateFlow(readStringList(KEY_PINNED_PLAYLISTS))
     val pinnedPlaylistIds: StateFlow<List<String>> = _pinnedPlaylistIds.asStateFlow()
@@ -176,6 +232,97 @@ class UserPreferencesManager private constructor(context: Context) {
     fun setReduceMotion(enabled: Boolean) {
         _reduceMotion.value = enabled
         prefs.edit { putBoolean(KEY_REDUCE_MOTION, enabled) }
+    }
+
+    fun setMotion3dEffects(enabled: Boolean) {
+        _motion3dEffects.value = enabled
+        prefs.edit { putBoolean(KEY_MOTION_3D_EFFECTS, enabled) }
+    }
+
+    fun setMaxDevUnlocked(unlocked: Boolean) {
+        _maxDevUnlocked.value = unlocked
+        prefs.edit { putBoolean(KEY_MAX_DEV_UNLOCKED, unlocked) }
+    }
+
+    fun setMaxDevPitchSemitones(semitones: Float) {
+        _maxDevPitchSemitones.value = semitones
+        prefs.edit { putFloat(KEY_MAX_DEV_PITCH, semitones) }
+    }
+
+    fun setMaxDevSpatial8D(enabled: Boolean) {
+        _maxDevSpatial8D.value = enabled
+        prefs.edit { putBoolean(KEY_MAX_DEV_SPATIAL_8D, enabled) }
+    }
+
+    fun setMaxDevReverbEnabled(enabled: Boolean) {
+        _maxDevReverbEnabled.value = enabled
+        prefs.edit { putBoolean(KEY_MAX_DEV_REVERB, enabled) }
+    }
+
+    fun setMaxDevAudioReactive(enabled: Boolean) {
+        _maxDevAudioReactive.value = enabled
+        prefs.edit { putBoolean(KEY_MAX_DEV_AUDIO_REACTIVE, enabled) }
+    }
+
+    fun setMaxDevLyricOffsetMs(offsetMs: Long) {
+        _maxDevLyricOffsetMs.value = offsetMs
+        prefs.edit { putLong(KEY_MAX_DEV_LYRIC_OFFSET_MS, offsetMs) }
+    }
+
+    fun setMaxDevAmbientMode(mode: String) {
+        _maxDevAmbientMode.value = mode
+        prefs.edit { putString(KEY_MAX_DEV_AMBIENT_MODE, mode) }
+    }
+
+    fun setMaxDevAmbientVolume(volume: Float) {
+        _maxDevAmbientVolume.value = volume
+        prefs.edit { putFloat(KEY_MAX_DEV_AMBIENT_VOL, volume) }
+    }
+
+    fun setMaxDevSecretPalette(palette: String) {
+        _maxDevSecretPalette.value = palette
+        prefs.edit { putString(KEY_MAX_DEV_PALETTE, palette) }
+    }
+
+    fun setMaxDevTelemetryHud(enabled: Boolean) {
+        _maxDevTelemetryHud.value = enabled
+        prefs.edit { putBoolean(KEY_MAX_DEV_TELEMETRY_HUD, enabled) }
+    }
+
+    fun setLycOverlayEnabled(enabled: Boolean) {
+        _lycOverlayEnabled.value = enabled
+        prefs.edit { putBoolean(KEY_LYC_OVERLAY_ENABLED, enabled) }
+    }
+
+    fun setLycHomeOnly(homeOnly: Boolean) {
+        _lycHomeOnly.value = homeOnly
+        prefs.edit { putBoolean(KEY_LYC_HOME_ONLY, homeOnly) }
+    }
+
+    fun setLycSceneStyle(style: String) {
+        _lycSceneStyle.value = style
+        prefs.edit { putString(KEY_LYC_SCENE_STYLE, style) }
+    }
+
+    fun setLycShowSpectrum(show: Boolean) {
+        _lycShowSpectrum.value = show
+        prefs.edit { putBoolean(KEY_LYC_SHOW_SPECTRUM, show) }
+    }
+
+    fun setLycShowLyrics(show: Boolean) {
+        _lycShowLyrics.value = show
+        prefs.edit { putBoolean(KEY_LYC_SHOW_LYRICS, show) }
+    }
+
+    fun setLycHeightFraction(fraction: Float) {
+        val clamped = fraction.coerceIn(0.15f, 0.82f)
+        _lycHeightFraction.value = clamped
+        prefs.edit { putFloat(KEY_LYC_HEIGHT_FRACTION, clamped) }
+    }
+
+    fun setLycLockMode(mode: String) {
+        _lycLockMode.value = mode
+        prefs.edit { putString(KEY_LYC_LOCK_MODE, mode) }
     }
 
     fun togglePinnedPlaylist(playlistId: String) {
@@ -358,6 +505,24 @@ class UserPreferencesManager private constructor(context: Context) {
         private const val KEY_ACCENT_V2 = "accent_name_v2"
         private const val KEY_ACCENT_V3 = "accent_name_v3"
         private const val KEY_REDUCE_MOTION = "reduce_motion"
+        private const val KEY_MOTION_3D_EFFECTS = "motion_3d_effects"
+        private const val KEY_MAX_DEV_UNLOCKED = "max_dev_unlocked"
+        private const val KEY_MAX_DEV_PITCH = "max_dev_pitch"
+        private const val KEY_MAX_DEV_SPATIAL_8D = "max_dev_spatial_8d"
+        private const val KEY_MAX_DEV_REVERB = "max_dev_reverb"
+        private const val KEY_MAX_DEV_AUDIO_REACTIVE = "max_dev_audio_reactive"
+        private const val KEY_MAX_DEV_LYRIC_OFFSET_MS = "max_dev_lyric_offset_ms"
+        private const val KEY_MAX_DEV_AMBIENT_MODE = "max_dev_ambient_mode"
+        private const val KEY_MAX_DEV_AMBIENT_VOL = "max_dev_ambient_vol"
+        private const val KEY_MAX_DEV_PALETTE = "max_dev_palette"
+        private const val KEY_MAX_DEV_TELEMETRY_HUD = "max_dev_telemetry_hud"
+        private const val KEY_LYC_OVERLAY_ENABLED = "lyc_overlay_enabled"
+        private const val KEY_LYC_HOME_ONLY = "lyc_home_only"
+        private const val KEY_LYC_SCENE_STYLE = "lyc_scene_style"
+        private const val KEY_LYC_SHOW_SPECTRUM = "lyc_show_spectrum"
+        private const val KEY_LYC_SHOW_LYRICS = "lyc_show_lyrics"
+        private const val KEY_LYC_HEIGHT_FRACTION = "lyc_height_fraction"
+        private const val KEY_LYC_LOCK_MODE = "lyc_lock_mode"
         private const val KEY_ONBOARDING = "has_seen_onboarding"
         private const val KEY_AUTOPLAY = "autoplay_enabled"
         private const val KEY_SPEED = "playback_speed"

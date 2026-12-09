@@ -1,16 +1,16 @@
 # 🎵 Dhwani — Dark Cinematic Android Music Player
 
 <p align="center">
-  <a href="https://github.com/ALternate-cloud/Dhwani/releases/download/v2.3.0-final/Dhwani-v2.3.0.apk"><strong>Download Dhwani 2.3.0 APK</strong></a>
+  <a href="https://github.com/ALternate-cloud/Dhwani/releases/download/v3.0.0-deep/Dhwani-3.0.0-deep.apk"><strong>Download Dhwani 3.0.0-deep APK</strong></a>
   &nbsp;•&nbsp;
-  <a href="https://github.com/ALternate-cloud/Dhwani/releases/tag/v2.3.0-final"><strong>Release Notes & SHA-256</strong></a>
+  <a href="https://github.com/ALternate-cloud/Dhwani/releases/tag/v3.0.0-deep"><strong>Release Notes</strong></a>
   &nbsp;•&nbsp;
   <a href="LICENSE"><strong>Non-Commercial License</strong></a>
 </p>
 
-> **Requires Android 7.0 (API 24) or newer.** Download `Dhwani-v2.3.0.apk`, tap it to open, and choose **Install** (allow installation from your browser or file manager if prompted). This APK uses the same debug signing certificate as v2.2.1, so it can update an existing v2.2.1 installation in place.
+> **Requires Android 7.0 (API 24) or newer.** Download `Dhwani-3.0.0-deep.apk`, tap it to open, and choose **Install** (allow installation from your browser or file manager if prompted).
 
-**Dhwani** is a native Android music player built with **Jetpack Compose**, **AndroidX Media3 (ExoPlayer)**, and **Material 3**. Version **2.2** unlocks **320 kbps** streaming & downloads (with dynamic `StreamQuality` / Data Saver / metered-network resolution and `320 → 160 → 96` kbps fallback) and introduces the **Dhwani** brand and logo, building on **2.1**'s **Endless Unlimited Autoplay Queue**, **In-App GitHub Update Checker**, and **2.0**'s Dark Cinematic visual system with frosted glassmorphism, dual **Curved** and **Immersive** player modes, real-time audio visualizers, tap-to-slide synchronized lyrics, live global/regional charts, lyric search, shareable story cards, granular storage tools, and playlist backup/import.
+**Dhwani** is a native Android music player built with **Jetpack Compose**, **AndroidX Media3 (ExoPlayer)**, and **Material 3**. Version **3.0.0-deep (Deep Descent)** introduces the oceanic depth UI (`#0E5C86` → `#02030F`), 3D Jellyfish Hero Dome, Porthole Charts, Cover-Flow Library, cosmic bokeh ribbons launch animation, and **Max-Dev Lab** (audio-reactive 28-band spectrum, 8D spatial orbit, VibeRanker inspector, and wallpaper-independent **LycSync** home-screen & lock-screen lyrics), building on **2.2 / 2.3**'s **320 kbps** streaming & downloads, **Endless Unlimited Autoplay Queue**, **In-App GitHub Update Checker**, dual **Curved** and **Immersive** player modes, tap-to-slide synchronized lyrics, live global/regional charts, lyric search, shareable story cards, granular storage tools, and playlist backup/import.
 
 ---
 
@@ -60,7 +60,7 @@
 ## 📱 Installing the APK on Your Phone
 
 ### Method 1: Direct APK Download (Recommended)
-1. Download [`Dhwani-v2.3.0.apk`](https://github.com/ALternate-cloud/Dhwani/releases/download/v2.3.0-final/Dhwani-v2.3.0.apk) on your Android device.
+1. Download [`Dhwani-3.0.0-deep.apk`](https://github.com/ALternate-cloud/Dhwani/releases/download/v3.0.0-deep/Dhwani-3.0.0-deep.apk) on your Android device.
 2. Open the downloaded file and tap **Install** (enable *"Allow from this source"* if prompted).
 3. Launch **Dhwani** and enjoy!
 
@@ -143,7 +143,7 @@ Configure the SDK via Android Studio, `ANDROID_HOME`, or an untracked `local.pro
 ./gradlew assembleDebug
 ```
 
-The output APK is `app/build/outputs/apk/debug/app-debug.apk`. Android 7.0 (API 24) or newer is supported. Version **2.3.0** uses Android `versionCode 10`.
+The output APK is `app/build/outputs/apk/debug/app-debug.apk`. Android 7.0 (API 24) or newer is supported. Version **3.0.0-deep** uses Android `versionCode 15`.
 
 ---
 

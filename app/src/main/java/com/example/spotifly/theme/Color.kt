@@ -11,6 +11,7 @@ data class AccentTheme(
 )
 
 val AccentThemes = listOf(
+    AccentTheme("Deep Teal", Color(0xFF5CF2D6), Color(0xFF7FE7F5)),
     AccentTheme("Electric Blue", Color(0xFF3D9BFF), Color(0xFF6FB6FF)),
     AccentTheme("Spotify Green", Color(0xFF1DB954), Color(0xFF1ED760)),
     AccentTheme("Neon Cyan", Color(0xFF00E5CC), Color(0xFF63FFEC)),
@@ -22,7 +23,11 @@ val AccentThemes = listOf(
 val DefaultAccentTheme = AccentThemes.first()
 val LocalAccentTheme = staticCompositionLocalOf { DefaultAccentTheme }
 val LocalReduceMotion = staticCompositionLocalOf { false }
+val LocalMotion3DEnabled = staticCompositionLocalOf { true }
 val LocalLowPowerMode = staticCompositionLocalOf { false }
+val LocalLyricOffsetMs = staticCompositionLocalOf { 0L }
+val LocalSecretPalette = staticCompositionLocalOf { "DEFAULT" }
+val LocalAudioReactiveEnergy = staticCompositionLocalOf { 0f }
 
 /**
  * Every surface colour the app draws. The names below are historic (Spotify-*)

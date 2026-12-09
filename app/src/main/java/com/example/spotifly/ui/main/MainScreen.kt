@@ -67,7 +67,9 @@ import com.example.spotifly.data.online.ChartFeed
 import com.example.spotifly.data.online.OnlineMusicService
 import com.example.spotifly.model.DownloadStatus
 import com.example.spotifly.model.Song
+import com.example.spotifly.theme.DeepDescentTokens
 import com.example.spotifly.theme.DefaultAccentTheme
+import com.example.spotifly.theme.InterFontFamily
 import com.example.spotifly.theme.LocalReduceMotion
 import com.example.spotifly.theme.SpotifyBackground
 import com.example.spotifly.theme.SpotifyDarkGray
@@ -114,7 +116,8 @@ private enum class DetailRoute {
     PODCASTS,
     ABOUT,
     DISCOVER,
-    EXPLORE
+    EXPLORE,
+    MAX_DEV
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -169,6 +172,24 @@ fun MainScreen(
     val libraryLayout by viewModel.libraryLayout.collectAsStateWithLifecycle()
     val hideExplicit by viewModel.hideExplicit.collectAsStateWithLifecycle()
     val reduceMotion by viewModel.reduceMotion.collectAsStateWithLifecycle()
+    val motion3dEffects by viewModel.motion3dEffects.collectAsStateWithLifecycle()
+    val maxDevUnlocked by viewModel.maxDevUnlocked.collectAsStateWithLifecycle()
+    val maxDevPitchSemitones by viewModel.maxDevPitchSemitones.collectAsStateWithLifecycle()
+    val maxDevSpatial8D by viewModel.maxDevSpatial8D.collectAsStateWithLifecycle()
+    val maxDevReverbEnabled by viewModel.maxDevReverbEnabled.collectAsStateWithLifecycle()
+    val maxDevAudioReactive by viewModel.maxDevAudioReactive.collectAsStateWithLifecycle()
+    val maxDevLyricOffsetMs by viewModel.maxDevLyricOffsetMs.collectAsStateWithLifecycle()
+    val maxDevAmbientMode by viewModel.maxDevAmbientMode.collectAsStateWithLifecycle()
+    val maxDevAmbientVolume by viewModel.maxDevAmbientVolume.collectAsStateWithLifecycle()
+    val maxDevSecretPalette by viewModel.maxDevSecretPalette.collectAsStateWithLifecycle()
+    val maxDevTelemetryHud by viewModel.maxDevTelemetryHud.collectAsStateWithLifecycle()
+    val lycOverlayEnabled by viewModel.lycOverlayEnabled.collectAsStateWithLifecycle()
+    val lycHomeOnly by viewModel.lycHomeOnly.collectAsStateWithLifecycle()
+    val lycSceneStyle by viewModel.lycSceneStyle.collectAsStateWithLifecycle()
+    val lycShowSpectrum by viewModel.lycShowSpectrum.collectAsStateWithLifecycle()
+    val lycShowLyrics by viewModel.lycShowLyrics.collectAsStateWithLifecycle()
+    val lycHeightFraction by viewModel.lycHeightFraction.collectAsStateWithLifecycle()
+    val lycLockMode by viewModel.lycLockMode.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val streamQuality by viewModel.streamQuality.collectAsStateWithLifecycle()
     val dataSaver by viewModel.dataSaver.collectAsStateWithLifecycle()
@@ -289,9 +310,8 @@ fun MainScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .shadow(16.dp, ambientColor = Color.Black)
-                        .background(Color(0xF00A0A10))
-                        .border(BorderStroke(0.8.dp, Glassmorphism.specularBorderBrush))
+                        .background(DeepDescentTokens.BottomNavBackground)
+                        .border(BorderStroke(1.dp, Color(0x4D7FE7F5)))
                 ) {
                     NavigationBar(
                         containerColor = Color.Transparent,
@@ -312,15 +332,16 @@ fun MainScreen(
                             label = {
                                 Text(
                                     text = "Home",
-                                    fontSize = 11.sp,
-                                    fontWeight = if (currentTab == MainTab.HOME) FontWeight.Bold else FontWeight.Normal
+                                    fontFamily = InterFontFamily,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (currentTab == MainTab.HOME) FontWeight.SemiBold else FontWeight.Medium
                                 )
                             },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = SpotifyGreenBright,
-                                unselectedIconColor = SpotifyTextSecondary,
-                                selectedTextColor = SpotifyGreenBright,
-                                unselectedTextColor = SpotifyTextSecondary,
+                                selectedIconColor = DeepDescentTokens.AccentTeal,
+                                unselectedIconColor = DeepDescentTokens.TextSubtext,
+                                selectedTextColor = DeepDescentTokens.AccentTeal,
+                                unselectedTextColor = DeepDescentTokens.TextSubtext,
                                 indicatorColor = Color.Transparent
                             )
                         )
@@ -340,15 +361,16 @@ fun MainScreen(
                             label = {
                                 Text(
                                     text = "Search",
-                                    fontSize = 11.sp,
-                                    fontWeight = if (currentTab == MainTab.SEARCH) FontWeight.Bold else FontWeight.Normal
+                                    fontFamily = InterFontFamily,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (currentTab == MainTab.SEARCH) FontWeight.SemiBold else FontWeight.Medium
                                 )
                             },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = SpotifyGreenBright,
-                                unselectedIconColor = SpotifyTextSecondary,
-                                selectedTextColor = SpotifyGreenBright,
-                                unselectedTextColor = SpotifyTextSecondary,
+                                selectedIconColor = DeepDescentTokens.AccentTeal,
+                                unselectedIconColor = DeepDescentTokens.TextSubtext,
+                                selectedTextColor = DeepDescentTokens.AccentTeal,
+                                unselectedTextColor = DeepDescentTokens.TextSubtext,
                                 indicatorColor = Color.Transparent
                             )
                         )
@@ -368,15 +390,16 @@ fun MainScreen(
                             label = {
                                 Text(
                                     text = "Your Library",
-                                    fontSize = 11.sp,
-                                    fontWeight = if (currentTab == MainTab.LIBRARY) FontWeight.Bold else FontWeight.Normal
+                                    fontFamily = InterFontFamily,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (currentTab == MainTab.LIBRARY) FontWeight.SemiBold else FontWeight.Medium
                                 )
                             },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = SpotifyGreenBright,
-                                unselectedIconColor = SpotifyTextSecondary,
-                                selectedTextColor = SpotifyGreenBright,
-                                unselectedTextColor = SpotifyTextSecondary,
+                                selectedIconColor = DeepDescentTokens.AccentTeal,
+                                unselectedIconColor = DeepDescentTokens.TextSubtext,
+                                selectedTextColor = DeepDescentTokens.AccentTeal,
+                                unselectedTextColor = DeepDescentTokens.TextSubtext,
                                 indicatorColor = Color.Transparent
                             )
                         )
@@ -484,23 +507,77 @@ fun MainScreen(
                 }
 
                 detailRoute == DetailRoute.DISCOVER -> {
+                    val discoverPool = remember(allSongs, chartFeeds) {
+                        (allSongs + chartFeeds.flatMap { it.songs } + OnlineMusicService.trendingHits).distinctBy { it.id }
+                    }
                     DiscoverOnboardingScreen(
+                        pool = discoverPool,
                         onStartClick = { detailRoute = DetailRoute.NONE },
                         onBackClick = { detailRoute = DetailRoute.NONE }
                     )
                 }
 
                 detailRoute == DetailRoute.EXPLORE -> {
+                    val explorePool = remember(allSongs, chartFeeds) {
+                        (allSongs + chartFeeds.flatMap { it.songs } + OnlineMusicService.trendingHits).distinctBy { it.id }
+                    }
                     ExploreScreen(
                         playbackState = playbackState,
                         recentlyPlayed = recentlyPlayed,
-                        trendingPool = OnlineMusicService.trendingHits,
-                        accentColor = livePalette?.accent ?: DefaultAccentTheme.primary,
-                        accentBright = livePalette?.accentBright ?: DefaultAccentTheme.bright,
+                        trendingPool = explorePool,
+                        accentColor = livePalette?.accent ?: accentTheme.primary,
+                        accentBright = livePalette?.accentBright ?: accentTheme.bright,
                         onPlayInPlace = { songs, index -> viewModel.playQueue(songs, index) },
                         onOpenPlayer = { songs, index ->
                             viewModel.playQueue(songs, index)
                             isFullPlayerVisible = true
+                        },
+                        onBack = { detailRoute = DetailRoute.NONE }
+                    )
+                }
+
+                detailRoute == DetailRoute.MAX_DEV -> {
+                    com.example.spotifly.ui.components.MaxDevLabScreen(
+                        playbackState = playbackState,
+                        allSongs = allSongs,
+                        recentlyPlayed = recentlyPlayed,
+                        pitchSemitones = maxDevPitchSemitones,
+                        reverbEnabled = maxDevReverbEnabled,
+                        spatial8DEnabled = maxDevSpatial8D,
+                        audioReactiveEnabled = maxDevAudioReactive,
+                        lyricOffsetMs = maxDevLyricOffsetMs,
+                        ambientMode = maxDevAmbientMode,
+                        ambientVolume = maxDevAmbientVolume,
+                        secretPalette = maxDevSecretPalette,
+                        telemetryHudEnabled = maxDevTelemetryHud,
+                        lycOverlayEnabled = lycOverlayEnabled,
+                        lycHomeOnly = lycHomeOnly,
+                        lycSceneStyle = lycSceneStyle,
+                        lycShowSpectrum = lycShowSpectrum,
+                        lycShowLyrics = lycShowLyrics,
+                        lycHeightFraction = lycHeightFraction,
+                        lycLockMode = lycLockMode,
+                        onSpeedSelected = { viewModel.setPlaybackSpeed(it) },
+                        onPitchChanged = { viewModel.setMaxDevPitchSemitones(it) },
+                        onReverbChanged = { viewModel.setMaxDevReverbEnabled(it) },
+                        onSpatial8DChanged = { viewModel.setMaxDevSpatial8D(it) },
+                        onAudioReactiveChanged = { viewModel.setMaxDevAudioReactive(it) },
+                        onLyricOffsetChanged = { viewModel.setMaxDevLyricOffsetMs(it) },
+                        onAmbientModeChanged = { viewModel.setMaxDevAmbientMode(it) },
+                        onAmbientVolumeChanged = { viewModel.setMaxDevAmbientVolume(it) },
+                        onSecretPaletteChanged = { viewModel.setMaxDevSecretPalette(it) },
+                        onTelemetryHudChanged = { viewModel.setMaxDevTelemetryHud(it) },
+                        onLycOverlayChanged = { viewModel.setLycOverlayEnabled(it) },
+                        onLycHomeOnlyChanged = { viewModel.setLycHomeOnly(it) },
+                        onLycSceneStyleChanged = { viewModel.setLycSceneStyle(it) },
+                        onLycShowSpectrumChanged = { viewModel.setLycShowSpectrum(it) },
+                        onLycShowLyricsChanged = { viewModel.setLycShowLyrics(it) },
+                        onLycHeightFractionChanged = { viewModel.setLycHeightFraction(it) },
+                        onLycLockModeChanged = { viewModel.setLycLockMode(it) },
+                        onPlayNextSong = { viewModel.playNext(it) },
+                        onLockMaxDev = {
+                            viewModel.setMaxDevUnlocked(false)
+                            detailRoute = DetailRoute.NONE
                         },
                         onBack = { detailRoute = DetailRoute.NONE }
                     )
@@ -520,6 +597,7 @@ fun MainScreen(
                                 chartFeeds = chartFeeds,
                                 isLoadingCharts = isLoadingCharts,
                                 offlineMode = offlineMode,
+                                isVisible = !isFullPlayerVisible && !isSettingsVisible,
                                 onSongClick = { viewModel.playSong(it) },
                                 onPlayQueue = { songs, index -> viewModel.playQueue(songs, index) },
                                 onFavoriteClick = { viewModel.toggleFavorite(it) },
@@ -561,6 +639,7 @@ fun MainScreen(
                                 onRemoveSearchQuery = { viewModel.removeSearchQuery(it) },
                                 onClearSearchHistory = { viewModel.clearSearchHistory() },
                                 offlineMode = offlineMode,
+                                isVisible = !isFullPlayerVisible && !isSettingsVisible,
                                 initialQuery = pendingSearchDeepLink,
                                 onInitialQueryConsumed = { pendingSearchDeepLink = null }
                             )
@@ -583,6 +662,7 @@ fun MainScreen(
                                 pinnedPlaylistIds = pinnedPlaylistIds,
                                 libraryLayout = libraryLayout,
                                 hideExplicit = hideExplicit,
+                                isVisible = !isFullPlayerVisible && !isSettingsVisible,
                                 onScanLocalSongs = { viewModel.scanLocalSongs() },
                                 onSongClick = { viewModel.playSong(it) },
                                 onPlayQueue = { songs, index -> viewModel.playQueue(songs, index) },
@@ -680,7 +760,16 @@ fun MainScreen(
                     liveAccent = livePalette?.accent ?: DefaultAccentTheme.primary,
                     liveBright = livePalette?.accentBright ?: DefaultAccentTheme.bright,
                     liveDeck = livePalette?.deckSurface ?: Color(0xFF101420),
+                    isVisible = !isFullPlayerVisible,
                     modifier = Modifier.align(Alignment.BottomCenter)
+                )
+            }
+
+            if (maxDevUnlocked && maxDevTelemetryHud) {
+                com.example.spotifly.ui.components.MaxDevTelemetryHud(
+                    playbackState = playbackState,
+                    pitchSemitones = maxDevPitchSemitones,
+                    modifier = Modifier.align(Alignment.TopEnd)
                 )
             }
         }
@@ -882,6 +971,16 @@ fun MainScreen(
                 onHideExplicitChanged = { viewModel.setHideExplicit(it) },
                 reduceMotion = reduceMotion,
                 onReduceMotionChanged = { viewModel.setReduceMotion(it) },
+                motion3dEffects = motion3dEffects,
+                onMotion3dEffectsChanged = { viewModel.setMotion3dEffects(it) },
+                isVisible = isSettingsVisible && !isFullPlayerVisible,
+                maxDevUnlocked = maxDevUnlocked,
+                onUnlockMaxDev = { viewModel.setMaxDevUnlocked(true) },
+                onOpenMaxDev = {
+                    coroutineScope.launch { settingsSheetState.hide() }
+                    isSettingsVisible = false
+                    detailRoute = DetailRoute.MAX_DEV
+                },
                 streamQuality = streamQuality,
                 onStreamQualitySelected = { viewModel.setStreamQuality(it) },
                 dataSaver = dataSaver,
