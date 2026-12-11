@@ -9,7 +9,7 @@
       "client_info": {
         "mobilesdk_app_id": "1:1012698391407:android:7cd793cf9fe0e357657e9a",
         "android_client_info": {
-          "package_name": "com.example.spotifly"
+          "package_name": "com.alternatecloud.dhwani"
         }
       },
       "oauth_client": [
@@ -17,7 +17,7 @@
           "client_id": "1012698391407-6n069iupn65sad7jko7dc141db32cfdd.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
-            "package_name": "com.example.spotifly",
+            "package_name": "com.alternatecloud.dhwani",
             "certificate_hash": "dc55ae72833fb85affc829c9023cb8fa618ef8c7"
           }
         },

@@ -23,11 +23,19 @@ val maxDevPassHash: String = if (rawMaxDevPass.isNotEmpty()) {
     ""
 }
 
+val keystorePropsFile = rootProject.file("keystore.properties")
+val keystoreProps = Properties().apply {
+    if (keystorePropsFile.exists()) {
+        keystorePropsFile.inputStream().use { load(it) }
+    }
+}
+val releaseStorePath = keystoreProps.getProperty("storeFile", "").trim()
+
 android {
     namespace = "com.example.spotifly"
     compileSdk = 36
     defaultConfig {
-        applicationId = "com.example.spotifly"
+        applicationId = "com.alternatecloud.dhwani"
         minSdk = 24
         targetSdk = 36
         versionCode = 15
@@ -35,10 +43,23 @@ android {
         buildConfigField("String", "MAX_DEV_PASS_HASH", "\"$maxDevPassHash\"")
     }
 
+    signingConfigs {
+        if (releaseStorePath.isNotEmpty() && file(releaseStorePath).exists()) {
+            create("release") {
+                storeFile = file(releaseStorePath)
+                storePassword = keystoreProps.getProperty("storePassword", "")
+                keyAlias = keystoreProps.getProperty("keyAlias", "")
+                keyPassword = keystoreProps.getProperty("keyPassword", "")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
     compileOptions {
