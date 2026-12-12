@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'GitHub Release tag to upload APK to (optional, e.g. v3.0.0-deep)'
+        description: 'GitHub Release tag to upload APK to (optional, e.g. v3.0.1)'
         required: false
-        default: 'v3.0.0-deep'
+        default: 'v3.0.1'
   push:
     tags:
       - 'v*'
@@ -52,13 +52,19 @@ jobs:
         run: ./gradlew assembleRelease testDebugUnitTest --no-daemon
 
       - name: Prepare APK asset
-        run: cp app/build/outputs/apk/release/app-release.apk Dhwani-3.0.0-deep.apk
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.release_tag }}
+        run: |
+          VER="${TAG#v}"
+          APK_NAME="Dhwani-${VER:-3.0.1}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$APK_NAME"
+          echo "APK_NAME=$APK_NAME" >> "$GITHUB_ENV"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Dhwani-3.0.0-deep
-          path: Dhwani-3.0.0-deep.apk
+          name: ${{ env.APK_NAME }}
+          path: ${{ env.APK_NAME }}
 
       - name: Publish APK to GitHub Release
         env:
@@ -67,10 +73,10 @@ jobs:
         run: |
           if [ -n "$TAG" ]; then
             if gh release view "$TAG" >/dev/null 2>&1; then
-              gh release upload "$TAG" Dhwani-3.0.0-deep.apk --clobber
+              gh release upload "$TAG" "$APK_NAME" --clobber
             else
-              gh release create "$TAG" Dhwani-3.0.0-deep.apk \
+              gh release create "$TAG" "$APK_NAME" \
                 --title "Dhwani $TAG" \
-                --notes "Signed R8-minified release build of Dhwani."
+                --notes "Signed R8-minified release build of Dhwani ($TAG) with Spotify playlist import (public link, Exportify CSV, and GDPR JSON)."
             fi
           fi
