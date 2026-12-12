@@ -38,8 +38,8 @@ android {
         applicationId = "com.alternatecloud.dhwani"
         minSdk = 24
         targetSdk = 36
-        versionCode = 15
-        versionName = "3.0.0-deep"
+        versionCode = 16
+        versionName = "3.0.1"
         buildConfigField("String", "MAX_DEV_PASS_HASH", "\"$maxDevPassHash\"")
     }
 
