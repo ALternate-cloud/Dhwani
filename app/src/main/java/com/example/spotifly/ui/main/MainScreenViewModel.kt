@@ -710,6 +710,23 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
             )
         }
 
+    suspend fun importSpotifyPlaylistFromUrl(
+        rawUrl: String,
+        onStatus: (String) -> Unit = {}
+    ): com.example.spotifly.data.playlist.SpotifyImportResult {
+        val known = (allSongs.value + downloadedSongs.value + localSongs.value).distinctBy { it.id }
+        val result = com.example.spotifly.data.playlist.SpotifyPlaylistImporter.fetchAndImport(
+            rawInput = rawUrl,
+            knownLibrary = known,
+            onStatus = { status ->
+                viewModelScope.launch(Dispatchers.Main) { onStatus(status) }
+            }
+        )
+        val playlist = result.playlist ?: return result
+        playlistRepository.saveImportedPlaylist(playlist)
+        return result
+    }
+
     fun importPlaylistsFromText(rawText: String, fallbackName: String): List<Playlist> {
         return playlistRepository.importPlaylists(
             rawText = rawText,
