@@ -107,11 +107,10 @@ class SpotifyPlaylistImporterTest {
 
     @Test
     fun parseExportifyCsv_viaBackupManager_handlesQuotesCommasAndSemicolons() {
-        val csv = "\uFEFF" + """
-            Track URI,Track Name,Album Name,Artist Name(s),Duration (ms),ISRC
-            spotify:track:111,"Hello, World","Album ""Deluxe""",Artist One; Artist Two,215000,USRC12345678
-            spotify:track:222,Starboy,Starboy,The Weeknd; Daft Punk,230000,USUG11600976
-        """.trimIndent()
+        val csv = "\uFEFF" +
+            "Track URI,Track Name,Album Name,Artist Name(s),Duration (ms),ISRC\n" +
+            "spotify:track:111,\"Hello, World\",\"Album \"\"Deluxe\"\"\",Artist One; Artist Two,215000,USRC12345678\n" +
+            "spotify:track:222,Starboy,Starboy,The Weeknd; Daft Punk,230000,USUG11600976"
 
         val playlists = PlaylistBackupManager.parseImportPayload(csv, fallbackName = "Exportify Mix")
         assertEquals(1, playlists.size)
