@@ -1,16 +1,20 @@
 # 🎵 Dhwani — Dark Cinematic Android Music Player
 
 <p align="center">
-  <a href="https://github.com/ALternate-cloud/Dhwani/releases/download/v3.0.0-deep/Dhwani-3.0.0-deep.apk"><strong>Download Dhwani 3.0.0-deep APK</strong></a>
+  <a href="https://github.com/ALternate-cloud/Dhwani/releases/download/v3.0.1/Dhwani-3.0.1.apk"><strong>Download Dhwani 3.0.1 APK</strong></a>
   &nbsp;•&nbsp;
-  <a href="https://github.com/ALternate-cloud/Dhwani/releases/tag/v3.0.0-deep"><strong>Release Notes</strong></a>
+  <a href="https://github.com/ALternate-cloud/Dhwani/releases/tag/v3.0.1"><strong>Release Notes</strong></a>
   &nbsp;•&nbsp;
   <a href="LICENSE"><strong>Non-Commercial License</strong></a>
 </p>
 
-> **Requires Android 7.0 (API 24) or newer.** Download `Dhwani-3.0.0-deep.apk`, tap it to open, and choose **Install** (allow installation from your browser or file manager if prompted).
+<p align="center">
+  <img src="https://img.shields.io/github/downloads/ALternate-cloud/Dhwani/total?label=downloads&color=1DB954" alt="Total Downloads"/>
+</p>
 
-**Dhwani** is a native Android music player built with **Jetpack Compose**, **AndroidX Media3 (ExoPlayer)**, and **Material 3**. Version **3.0.0-deep (Deep Descent)** introduces the oceanic depth UI (`#0E5C86` → `#02030F`), 3D Jellyfish Hero Dome, Porthole Charts, Cover-Flow Library, cosmic bokeh ribbons launch animation, and **Max-Dev Lab** (audio-reactive 28-band spectrum, 8D spatial orbit, VibeRanker inspector, and wallpaper-independent **LycSync** home-screen & lock-screen lyrics), building on **2.2 / 2.3**'s **320 kbps** streaming & downloads, **Endless Unlimited Autoplay Queue**, **In-App GitHub Update Checker**, dual **Curved** and **Immersive** player modes, tap-to-slide synchronized lyrics, live global/regional charts, lyric search, shareable story cards, granular storage tools, and playlist backup/import.
+> **Requires Android 7.0 (API 24) or newer.** Download `Dhwani-3.0.1.apk`, tap it to open, and choose **Install** (allow installation from your browser or file manager if prompted).
+
+**Dhwani** is a native Android music player built with **Jetpack Compose**, **AndroidX Media3 (ExoPlayer)**, and **Material 3**. Version **3.0.1** adds **Spotify Playlist Import** (paste a public Spotify playlist link, Exportify `.csv`, or Spotify GDPR `.json` with automatic track matching), building on **3.0.0-deep (Deep Descent)**'s oceanic depth UI (`#0E5C86` → `#02030F`), 3D Jellyfish Hero Dome, Porthole Charts, Cover-Flow Library, cosmic bokeh ribbons launch animation, **Max-Dev Lab** (audio-reactive 28-band spectrum, 8D spatial orbit, VibeRanker inspector, and wallpaper-independent **LycSync** home-screen & lock-screen lyrics), **320 kbps** streaming & downloads, **Endless Unlimited Autoplay Queue**, **In-App GitHub Update Checker**, dual **Curved** and **Immersive** player modes, tap-to-slide synchronized lyrics, live global/regional charts, lyric search, shareable story cards, and granular storage tools.
 
 ---
 
@@ -52,7 +56,7 @@
 * **In-App GitHub Update Checker**: Automatically checks GitHub Releases on startup (with 12-hour throttling and version-skip support) and provides manual update checks with direct APK download and release notes from **Settings**, **About**, and a startup **Update Available** dialog.
 * **Audio Engine & Smart Sleep Timer**: 5-band Equalizer, Bass Boost, Crossfade, Mono Audio toggle, Loudness normalization, and a **Sleep Timer** with a progressive 30-second volume fade-out.
 * **Granular Storage & Cache Dashboard**: Inspect disk usage across downloaded tracks, podcast episodes, artwork cache, and temp buffers with one-tap category cleanup.
-* **Playlist Export & Import**: Export individual playlists to `.m3u8` / `.json`, create full-library JSON backups via Android SAF or share sheets, and import from files or pasted track lists.
+* **Playlist Export & Import (including Spotify)**: Import public Spotify playlists directly from a link (no login or API key needed), import Exportify `.csv` / Spotify GDPR `.json` exports, export individual playlists to `.m3u8` / `.json`, and create full-library JSON backups via Android SAF or share sheets.
 * **Native Media3 Background Service**: Lock-screen and notification playback controls via `MediaSessionService`, audio focus management, and clean service/notification teardown when paused tasks are swiped from Recents.
 
 ---
@@ -60,7 +64,7 @@
 ## 📱 Installing the APK on Your Phone
 
 ### Method 1: Direct APK Download (Recommended)
-1. Download [`Dhwani-3.0.0-deep.apk`](https://github.com/ALternate-cloud/Dhwani/releases/download/v3.0.0-deep/Dhwani-3.0.0-deep.apk) on your Android device.
+1. Download [`Dhwani-3.0.1.apk`](https://github.com/ALternate-cloud/Dhwani/releases/download/v3.0.1/Dhwani-3.0.1.apk) on your Android device.
 2. Open the downloaded file and tap **Install** (enable *"Allow from this source"* if prompted).
 3. Launch **Dhwani** and enjoy!
 
@@ -143,7 +147,7 @@ Configure the SDK via Android Studio, `ANDROID_HOME`, or an untracked `local.pro
 ./gradlew assembleDebug
 ```
 
-The output APK is `app/build/outputs/apk/debug/app-debug.apk`. Android 7.0 (API 24) or newer is supported. Version **3.0.0-deep** uses Android `versionCode 15`.
+The output APK is `app/build/outputs/apk/debug/app-debug.apk`. Android 7.0 (API 24) or newer is supported. Version **3.0.1** uses Android `versionCode 16`.
 
 ---
 
