@@ -8,6 +8,7 @@ import com.example.spotifly.model.Song
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import java.util.UUID
 
 @Serializable
@@ -58,16 +59,23 @@ object PlaylistBackupManager {
         fallbackName: String = "Imported Playlist",
         knownLibrary: List<Song> = emptyList()
     ): List<Playlist> {
-        val trimmed = rawText.trim()
+        val trimmed = rawText.removePrefix("\uFEFF").trim()
         if (trimmed.isBlank()) return emptyList()
 
         if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
             return parseJsonPlaylists(trimmed, knownLibrary).orEmpty()
         }
+        if (SpotifyPlaylistImporter.looksLikeSpotifyCsvHeader(trimmed)) {
+            return listOfNotNull(SpotifyPlaylistImporter.parseSpotifyCsv(trimmed, fallbackName, knownLibrary))
+        }
         return listOfNotNull(parseM3u(trimmed, fallbackName, knownLibrary))
     }
 
     internal fun parseJsonPlaylists(rawJson: String, knownLibrary: List<Song>): List<Playlist>? {
+        val element = runCatching { json.parseToJsonElement(rawJson) }.getOrNull()
+        if (element is JsonObject) {
+            SpotifyPlaylistImporter.parseSpotifyAccountJson(element, knownLibrary)?.let { return it }
+        }
         val bundle = runCatching { json.decodeFromString<PlaylistBackupBundle>(rawJson) }.getOrNull()
         val parsedList = when {
             bundle != null -> bundle.playlists

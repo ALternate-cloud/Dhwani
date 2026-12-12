@@ -185,6 +185,7 @@ fun LibraryScreen(
     onOpenStorageDashboard: () -> Unit = {},
     onImportPlaylistsUri: (Uri, (String) -> Unit) -> Unit = { _, _ -> },
     onImportPlaylistsText: (String, String, (String) -> Unit) -> Unit = { _, _, _ -> },
+    onImportSpotifyUrl: (url: String, onStatus: (String) -> Unit, onDone: (message: String, success: Boolean) -> Unit) -> Unit = { _, _, _ -> },
     onBackupAllPlaylistsUri: (Uri, (Boolean) -> Unit) -> Unit = { _, _ -> },
     onSavePlaylistExportUri: (Uri, String, (Boolean) -> Unit) -> Unit = { _, _, _ -> },
     onSharePlaylistExportFile: (filename: String, mimeType: String, content: String) -> Unit = { _, _, _ -> },
@@ -199,6 +200,9 @@ fun LibraryScreen(
     var showImportPlaylistDialog by remember { mutableStateOf(false) }
     var importNameInput by remember { mutableStateOf("") }
     var importTextInput by remember { mutableStateOf("") }
+    var importSpotifyUrl by remember { mutableStateOf("") }
+    var isImportingSpotify by remember { mutableStateOf(false) }
+    var spotifyImportStatus by remember { mutableStateOf<String?>(null) }
     var newPlaylistName by remember { mutableStateOf("") }
     var importBannerMessage by remember { mutableStateOf<String?>(null) }
     var searchQuery by remember { mutableStateOf("") }
@@ -818,31 +822,99 @@ fun LibraryScreen(
 
     if (showImportPlaylistDialog) {
         AlertDialog(
-            onDismissRequest = { showImportPlaylistDialog = false },
+            onDismissRequest = {
+                if (!isImportingSpotify) {
+                    showImportPlaylistDialog = false
+                    spotifyImportStatus = null
+                }
+            },
             containerColor = SpotifyElevated,
             title = { Text(text = "Import Playlist", color = SpotifyWhite, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Pick an .m3u, .m3u8, or Dhwani .json backup file, or paste track lines below:",
+                        text = "Paste a public Spotify playlist link, pick a file (.csv, .m3u, .m3u8, .json), or paste track lines:",
                         color = SpotifyTextSecondary,
                         fontSize = 12.sp
                     )
+                    OutlinedTextField(
+                        value = importSpotifyUrl,
+                        onValueChange = {
+                            importSpotifyUrl = it
+                            if (!isImportingSpotify) spotifyImportStatus = null
+                        },
+                        enabled = !isImportingSpotify,
+                        label = { Text("Spotify playlist link", color = SpotifyTextSecondary, fontSize = 12.sp) },
+                        placeholder = {
+                            Text("https://open.spotify.com/playlist/…", color = SpotifyTextSecondary.copy(alpha = 0.6f), fontSize = 12.sp)
+                        },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = SpotifyWhite,
+                            unfocusedTextColor = SpotifyWhite,
+                            focusedBorderColor = SpotifyGreen,
+                            unfocusedBorderColor = SpotifyCard,
+                            focusedContainerColor = SpotifyCard,
+                            unfocusedContainerColor = SpotifyCard
+                        )
+                    )
                     Button(
+                        enabled = importSpotifyUrl.isNotBlank() && !isImportingSpotify,
                         onClick = {
-                            showImportPlaylistDialog = false
-                            importFilePicker.launch(arrayOf("*/*"))
+                            val url = importSpotifyUrl.trim()
+                            isImportingSpotify = true
+                            spotifyImportStatus = "Starting Spotify import…"
+                            onImportSpotifyUrl(
+                                url,
+                                { status -> spotifyImportStatus = status },
+                                { message, success ->
+                                    isImportingSpotify = false
+                                    importBannerMessage = message
+                                    if (success) {
+                                        importSpotifyUrl = ""
+                                        spotifyImportStatus = null
+                                        showImportPlaylistDialog = false
+                                    } else {
+                                        spotifyImportStatus = message
+                                    }
+                                }
+                            )
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = SpotifyGreen),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Choose .m3u / .json File", color = SpotifyBlack, fontWeight = FontWeight.Bold)
+                        Text(
+                            if (isImportingSpotify) "Importing…" else "Import from Spotify Link",
+                            color = SpotifyBlack,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    spotifyImportStatus?.let { status ->
+                        Text(
+                            text = status,
+                            color = SpotifyGreen,
+                            fontSize = 12.sp
+                        )
+                    }
+                    Button(
+                        enabled = !isImportingSpotify,
+                        onClick = {
+                            showImportPlaylistDialog = false
+                            importFilePicker.launch(arrayOf("*/*"))
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = SpotifyCard),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Choose .csv / .m3u / .json File", color = SpotifyWhite, fontWeight = FontWeight.SemiBold)
                     }
                     OutlinedTextField(
                         value = importNameInput,
                         onValueChange = { importNameInput = it },
+                        enabled = !isImportingSpotify,
                         label = { Text("Playlist name (optional)", color = SpotifyTextSecondary, fontSize = 12.sp) },
                         singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = SpotifyWhite,
                             unfocusedTextColor = SpotifyWhite,
@@ -855,9 +927,11 @@ fun LibraryScreen(
                     OutlinedTextField(
                         value = importTextInput,
                         onValueChange = { importTextInput = it },
-                        label = { Text("Paste M3U, JSON, or 'Artist - Song' lines", color = SpotifyTextSecondary, fontSize = 12.sp) },
+                        enabled = !isImportingSpotify,
+                        label = { Text("Paste M3U, CSV, JSON, or 'Artist - Song' lines", color = SpotifyTextSecondary, fontSize = 12.sp) },
                         minLines = 3,
                         maxLines = 5,
+                        modifier = Modifier.fillMaxWidth(),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = SpotifyWhite,
                             unfocusedTextColor = SpotifyWhite,
@@ -871,7 +945,7 @@ fun LibraryScreen(
             },
             confirmButton = {
                 Button(
-                    enabled = importTextInput.isNotBlank(),
+                    enabled = importTextInput.isNotBlank() && !isImportingSpotify,
                     onClick = {
                         val fallback = importNameInput.trim().ifEmpty { "Imported Mix" }
                         onImportPlaylistsText(importTextInput, fallback) { msg ->
@@ -887,7 +961,13 @@ fun LibraryScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showImportPlaylistDialog = false }) {
+                TextButton(
+                    enabled = !isImportingSpotify,
+                    onClick = {
+                        showImportPlaylistDialog = false
+                        spotifyImportStatus = null
+                    }
+                ) {
                     Text(text = "Cancel", color = SpotifyTextSecondary)
                 }
             }

@@ -95,6 +95,11 @@ class PlaylistRepository private constructor(private val context: Context) {
         return created
     }
 
+    fun saveImportedPlaylist(playlist: Playlist): Playlist {
+        store.createPlaylist(playlist)
+        return playlist
+    }
+
     companion object {
         // Only applicationContext is retained by this process-wide singleton.
         @android.annotation.SuppressLint("StaticFieldLeak")

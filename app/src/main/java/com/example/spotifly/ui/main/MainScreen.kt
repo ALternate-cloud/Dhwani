@@ -711,14 +711,31 @@ fun MainScreen(
                                     }
                                 },
                                 onImportPlaylistsText = { text, name, onDone ->
-                                    val imported = viewModel.importPlaylistsFromText(text, name)
-                                    val message = if (imported.isEmpty()) {
-                                        "Couldn't parse any tracks from input"
+                                    if (com.example.spotifly.data.playlist.SpotifyPlaylistImporter.isSpotifyPlaylistInput(text)) {
+                                        coroutineScope.launch {
+                                            val result = viewModel.importSpotifyPlaylistFromUrl(text)
+                                            val message = buildSpotifyImportMessage(result)
+                                            onDone(message)
+                                            snackbarHostState.showSnackbar(message)
+                                        }
                                     } else {
-                                        "Imported '${imported.first().name}' (${imported.first().songs.size} tracks)"
+                                        val imported = viewModel.importPlaylistsFromText(text, name)
+                                        val message = if (imported.isEmpty()) {
+                                            "Couldn't parse any tracks from input"
+                                        } else {
+                                            "Imported '${imported.first().name}' (${imported.first().songs.size} tracks)"
+                                        }
+                                        onDone(message)
+                                        coroutineScope.launch { snackbarHostState.showSnackbar(message) }
                                     }
-                                    onDone(message)
-                                    coroutineScope.launch { snackbarHostState.showSnackbar(message) }
+                                },
+                                onImportSpotifyUrl = { url, onStatus, onDone ->
+                                    coroutineScope.launch {
+                                        val result = viewModel.importSpotifyPlaylistFromUrl(url, onStatus)
+                                        val message = buildSpotifyImportMessage(result)
+                                        onDone(message, result.playlist != null)
+                                        snackbarHostState.showSnackbar(message)
+                                    }
                                 },
                                 onBackupAllPlaylistsUri = { uri, onDone ->
                                     coroutineScope.launch {
@@ -1076,6 +1093,21 @@ fun MainScreen(
             onDismiss = { viewModel.dismissUpdateDialog() },
             onSkipVersion = { tagName -> viewModel.skipUpdateVersion(tagName) }
         )
+    }
+}
+
+private fun buildSpotifyImportMessage(
+    result: com.example.spotifly.data.playlist.SpotifyImportResult
+): String {
+    val playlist = result.playlist
+    if (playlist == null) {
+        return result.errorMessage ?: "Couldn't import Spotify playlist"
+    }
+    val base = "Imported '${playlist.name}' (${result.matchedTracks}/${result.totalTracks} matched)"
+    return if (result.truncatedAtEmbedLimit) {
+        "$base — first 100 tracks. Export .csv for full list."
+    } else {
+        base
     }
 }
 
